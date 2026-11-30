@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.418.4</title>
+<title>VB - v1.418.5</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -14375,6 +14375,12 @@ function REN_proSalvar(){
   var saldo=REN_num(((document.getElementById('renpr-val')||{}).value)||'');
   var nt=((document.getElementById('renpr-nota')||{}).value||'').trim().toUpperCase();
   if(!REN_proPode()) return;
+  /* 1.418.5 (VB 30/11: "onde fica a frase de prorrogacao, O valor fica R$ ...?"): ao PRORROGAR, a frase para o cliente ja vai
+     copiada -- "O valor fica R$ <saldo novo> dia <nova data>." (mesmo texto do VALOR HOJE). Copia no toque, antes de gravar:
+     o iPhone so deixa copiar dentro do toque. */
+  var _frOk=false;
+  try{ var _dd=String(d||''); var _fr='O valor fica R$ '+Number(saldo).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' dia '+_dd.slice(8,10)+'/'+_dd.slice(5,7)+'.';
+    if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(_fr).then(function(){},function(){}); _frOk=true; } }catch(e){}
   /* o banco guarda o TOTAL da parcela: o que ja entrou mais o que ficou pra frente */
   var total=Math.round((REN_pagoTot(x)+Number(saldo))*100)/100;
   /* o mes do acordo decide em qual Fechamento o juro entra: com o now() do banco, um acordo
@@ -14386,7 +14392,7 @@ function REN_proSalvar(){
     try{ VB_log('RECEB\u00cdVEIS','prorrogou', x.cliente, x.rot+' \u00b7 '+HIST_fmtData(x.venc)+' \u2192 '+HIST_fmtData(d)+' \u00b7 '+HIST_fmtMoeda(saldo)); }catch(e){}
     REN_proOrig=REN_proEstado();
     var o=document.getElementById('ren-pro-ov'); if(o) o.style.display='none';
-    VB_travaFundo(false); VB_toast('Prorrogada.');
+    VB_travaFundo(false); VB_toast(_frOk?'Prorrogada \u2014 frase copiada.':'Prorrogada.');
     REN_fichaVoltar=k; REN_abrir();
   }).catch(function(){ VB_toast('Sem conexão — nada gravado.'); });
 }
