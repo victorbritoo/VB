@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.418.5</title>
+<title>VB - v1.418.6</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -15246,9 +15246,14 @@ function REN_ficha(k, exp){
        diz "hoje" e a data mostra ao cliente para quando era -- o sabado cobrado na segunda.
        v1.300.82: a frase mora no REN_fraseCob, que o COBRAR tambem usa. */
     var _frC=REN_fraseCob(x);
+    /* 1.418.6 (VB 30/11: "o cliente perguntou quanto ficava a prorrogacao; achei que tocar no valor ja ia com O valor fica"):
+       parcela PRORROGADA copia "O valor fica R$ <o que falta> dia <nova data>." -- a cobranca do dia a dia e do Fernandes. */
+    var _frPro=false;
+    if(_frC && x.prorrogada){ var _faltaP=Math.round(((Number(x.valor)||0)-(REN_pagoTot(x)||0))*100)/100;
+      _frC='O valor fica R$ '+_faltaP.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' dia '+String(x.venc).slice(8,10)+'/'+String(x.venc).slice(5,7)+'.'; _frPro=true; }
     if(_frC){
       var _fr=_frC.replace(/\n/g,'\\n');
-      _vCel='<span onclick="event.stopPropagation();REN_copia(\''+_fr+'\',\'Frase de cobran\u00e7a copiada \u2014 \u00e9 s\u00f3 colar no WhatsApp.\')" style="cursor:pointer;">'+HIST_fmtMoeda(x.valor)+' <span style="font-size:10px;color:var(--so);">\u29c9</span></span>';
+      _vCel='<span onclick="event.stopPropagation();REN_copia(\''+_fr+'\',\''+(_frPro?'Frase da prorroga\u00e7\u00e3o copiada \u2014 \u00e9 s\u00f3 colar no WhatsApp.':'Frase de cobran\u00e7a copiada \u2014 \u00e9 s\u00f3 colar no WhatsApp.')+'\')" style="cursor:pointer;">'+HIST_fmtMoeda(x.valor)+' <span style="font-size:10px;color:var(--so);">\u29c9</span></span>';
     }
   }
   hh+='<div style="display:grid;grid-template-columns:1.1fr 1fr 0.8fr 1fr;gap:2px 8px;">'+bloco('VALOR',_vCel,red)+bloco('VENCIMENTO',_venc,red)+bloco(REN_termo(x.tab,false,true),REN_nm(x))+bloco(_stRot,status,red)+'</div>';
