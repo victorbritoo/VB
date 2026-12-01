@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.418.7</title>
+<title>VB - v1.418.8</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -14698,7 +14698,12 @@ function REN_abrir(){
       (cpPag[k]=cpPag[k]||[]).push(pg);
     });
     Object.keys(cpPag).forEach(function(k){ cpPag[k].sort(function(a,b2){ return String(a.data)<String(b2.data)?-1:1; }); });
-    cp.sort(function(a,b2){ return String(a.venc||'')<String(b2.venc||'')?-1:1; });
+    /* 1.418.8 (VB 01/12: "mesma regra pro saidas?"): no mesmo dia, a conta lancada antes vem primeiro (created_at);
+       parcelas da mesma compra seguem o numero. Antes o empate ficava sem ordem definida. */
+    cp.sort(function(a,b2){ var va=String(a.venc||''), vb=String(b2.venc||''); if(va!==vb) return va<vb?-1:1;
+      var ca=String(a.created_at||''), cb=String(b2.created_at||''); if(ca!==cb) return ca<cb?-1:1;
+      var na=Number(a.num_ini!=null?a.num_ini:0)+0, nb=Number(b2.num_ini!=null?b2.num_ini:0)+0; if(na!==nb) return na-nb;
+      return String(a.descricao||'')<String(b2.descricao||'')?-1:String(a.descricao||'')>String(b2.descricao||'')?1:0; });
         /* O extra adiantado precisa ser lido AQUI: antes ele saia de MER_rows/MER_gastos, que so
        existem depois de o VB abrir a tela de Estoque. Vindo direto para ENTRADAS a memoria
        estava vazia e o botao MEU EXTRA PRIMEIRO se escondia achando que nao havia extra. */
