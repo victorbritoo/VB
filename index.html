@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.418.6</title>
+<title>VB - v1.418.7</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -5738,7 +5738,7 @@ function VB_darkToggle(){
   VB_darkApply(on);
 }
 try{ if(localStorage.getItem('vb_dark')==='1') VB_darkApply(true); }catch(e){}
-var VB_VER_DATA='30/11/2026'; /* 1.362.0: data da versao (o changelog saiu do HTML). Atualizar a cada versao, junto com o <title>. */
+var VB_VER_DATA='01/12/2026'; /* 1.362.0: data da versao (o changelog saiu do HTML). Atualizar a cada versao, junto com o <title>. */
 (function(){ /* badge deriva do <title> (versao) e de VB_VER_DATA (data; antes a 1a entrada do changelog).
    Precisa rodar DEPOIS do documento montado: este script vive no meio do body e o
    changelog so aparece milhares de linhas abaixo — rodando na hora, o seletor da data
@@ -14533,7 +14533,11 @@ function REN_ordena(arr){
   var a=arr.slice();
   if(REN_sort==='valor') a.sort(function(x,y){ return y.valor-x.valor; });
   else if(REN_sort==='cliente') a.sort(function(x,y){ return x.cliente<y.cliente?-1:x.cliente>y.cliente?1:(x.venc<y.venc?-1:1); });
-  else a.sort(function(x,y){ return x.venc<y.venc?-1:x.venc>y.venc?1:0; });
+  /* 1.418.7 (VB 01/12: "a prorrogacao e mais nova que a 4a parcela de uma operacao de 3 meses; tem que ficar por ultimo"):
+     no MESMO dia, desempata pela idade do compromisso -- parcela normal = data da operacao; prorrogada = data em que foi
+     prorrogada. O mais antigo vem primeiro; empate segue a ordem de sempre. */
+  else a.sort(function(x,y){ if(x.venc!==y.venc) return x.venc<y.venc?-1:1;
+    var cx=String(x.dComp||x.dOp||''), cy=String(y.dComp||y.dOp||''); return cx<cy?-1:cx>cy?1:0; });
   return a;
 }
 function REN_abrir(){
@@ -14607,6 +14611,7 @@ function REN_abrir(){
     itens.forEach(function(x){
       var pp=pro[REN_key(x)]; if(!pp || !pp.venc_novo) return;
       x.vencOrig=x.venc; x.valorOrig=x.valor; x.prorrogada=true; x.proNota=String(pp.nota||'');
+      x.dComp=String(pp.created_at||'');   /* 1.418.7: o compromisso nesse dia nasceu na prorrogacao */
       x.venc=String(pp.venc_novo).slice(0,10);
       if(pp.valor_novo!=null) x.valor=Math.round((Number(pp.valor_novo)||0)*100)/100;
     });
