@@ -8,6 +8,7 @@ const ARQ=path.resolve(process.argv[2]||path.join(__dirname,'..','index.html'));
  const pg=await (await b.newContext({viewport:{width:w,height:700}})).newPage();
  pg.on('pageerror',e=>errs.push(String(e).slice(0,160)));
  await pg.route('**/*',r=>{const u=r.request().url();if(u.includes('supabase-js'))return r.fulfill({body:FAKE,contentType:'text/javascript'});if(u.startsWith('file:'))return r.continue();return r.abort();});
+ await pg.addInitScript(()=>{const D=Date,T0=new D(2026,10,27,12,0,0).getTime();function F(...a){return a.length?new D(...a):new D(T0);}F.prototype=D.prototype;F.now=()=>T0;F.parse=D.parse;F.UTC=D.UTC;window.Date=F;});   /* relogio fixo: mes corrente aberto */
  await pg.addInitScript(()=>{ const ops=[]; for(let i=0;i<14;i++) ops.push({id:'A'+i,nome:'OPERACAO '+i,cliente:'CLIENTE',valor_bruto:10000+i,valor_liquido:9000+i,taxa:3.5,data_operacao:'2026-11-'+String(10+i).padStart(2,'0'),created_at:'2026-11-'+String(10+i).padStart(2,'0')+'T10:00:00Z',titulos:[]});
    window.__DB={antecipacoes:ops,pagamentos:[]}; });
  await pg.goto('file://'+ARQ);await pg.waitForTimeout(2200);
