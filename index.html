@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.418.9</title>
+<title>VB - v1.419.0</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -4467,14 +4467,21 @@ function HIST_mesLabelAtual(){
   var d=new Date(), m=['Janeiro','Fevereiro','Mar\u00e7o','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
   return m[d.getMonth()]+' '+d.getFullYear();
 }
-/* Recolhe so o que atrapalha: mes que nao e o corrente E tem mais de 6 registros. Com busca ou
-   filtro de mes ligado nada recolhe -- mes fechado com resultado dentro parece "nao achei". */
+/* 1.419.0 (VB 02/12: "muito longe para encontrar o fechamento la no final"): abrem o mes CORRENTE e o ANTERIOR
+   (no comeco do mes o anterior e o que mais se consulta); todo mes mais antigo nasce recolhido, qualquer que
+   seja a quantidade (antes: so mes com mais de 6). Com busca ou filtro de mes ligado nada recolhe -- mes fechado
+   com resultado dentro parece "nao achei". */
+function HIST_mesLabelAnt(){
+  var d=new Date(); d=new Date(d.getFullYear(), d.getMonth()-1, 1);
+  var m=['Janeiro','Fevereiro','Mar\u00e7o','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+  return m[d.getMonth()]+' '+d.getFullYear();
+}
 function HIST_mesFechado(bk, count, term){
   if(term) return false;
   if(HIST_filter && HIST_filter.meses && HIST_filter.meses.length) return false;
   if(Object.prototype.hasOwnProperty.call(HIST_mesTgl, bk)) return !HIST_mesTgl[bk];
-  if(bk===HIST_mesLabelAtual() || bk==='A iniciar' || bk==='Sem data') return false;
-  return (count||0)>6;
+  if(bk===HIST_mesLabelAtual() || bk===HIST_mesLabelAnt() || bk==='A iniciar' || bk==='Sem data') return false;
+  return true;
 }
 /* Recebe o estado REAL de quem desenhou o cabecalho. Recalcular aqui com uma contagem inventada
    errava justamente o mes pequeno: ele estava aberto, o toque mandava abrir de novo e nada
@@ -5741,7 +5748,7 @@ function VB_darkToggle(){
   VB_darkApply(on);
 }
 try{ if(localStorage.getItem('vb_dark')==='1') VB_darkApply(true); }catch(e){}
-var VB_VER_DATA='01/12/2026'; /* 1.362.0: data da versao (o changelog saiu do HTML). Atualizar a cada versao, junto com o <title>. */
+var VB_VER_DATA='02/12/2026'; /* 1.362.0: data da versao (o changelog saiu do HTML). Atualizar a cada versao, junto com o <title>. */
 (function(){ /* badge deriva do <title> (versao) e de VB_VER_DATA (data; antes a 1a entrada do changelog).
    Precisa rodar DEPOIS do documento montado: este script vive no meio do body e o
    changelog so aparece milhares de linhas abaixo — rodando na hora, o seletor da data
