@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.419.6</title>
+<title>VB - v1.419.7</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -5102,10 +5102,23 @@ function ANT_rendLive(){
   }catch(e){}
   if(el.textContent!==txt) el.textContent=txt;
   el.style.display=txt?'':'none';   /* vazio nao ocupa lugar: a tela sem operacao fica identica a de antes */
+  ANT_centra();
+}
+/* 1.419.7 (VB 04/12: "centralizado? verifica ai"): o campo de QUANTIDADE e o de TAXA tem largura fixa maior que o numero; a sobra ficava
+   metade a esquerda e o conjunto (numero + unidade + rendimento) aparecia torto para a direita do rotulo. A linha recua um quarto da sobra (o desvio do que se ve):
+   o que se VE fica no centro do cartao; a largura do campo (area do toque) nao muda. */
+function ANT_centra(){
+  ['ant-qtd','ant-taxa'].forEach(function(id){ try{
+    var i=document.getElementById(id); if(!i||!i.parentNode) return;
+    var s=getComputedStyle(i), c=(ANT_centra._c||(ANT_centra._c=document.createElement('canvas').getContext('2d')));
+    c.font=s.fontWeight+' '+s.fontSize+' '+s.fontFamily;
+    var sobra=Math.max(0, i.getBoundingClientRect().width - c.measureText(i.value||i.placeholder||'').width);
+    i.parentNode.style.transform=sobra>1?('translateX(-'+(Math.round(sobra)/4)+'px)'):'';
+  }catch(e){} });
 }
 (function(){ var tm=null, roda=function(){ clearTimeout(tm); tm=setTimeout(ANT_rendLive, 250); };
   var liga=function(){ var s=document.getElementById('screen-ant'); if(!s) return;
-    s.addEventListener('input', roda, true); s.addEventListener('click', roda, true);
+    s.addEventListener('input', function(){ ANT_centra(); roda(); }, true); s.addEventListener('click', roda, true);
     var pm=document.getElementById('ant-prazoMedio'); if(pm && window.MutationObserver) new MutationObserver(roda).observe(pm,{childList:true,characterData:true,subtree:true});
     roda(); };
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', liga); else liga(); })();
@@ -6227,6 +6240,7 @@ function showScreen(name){
   if(name==='mer'){ MER_ord='data_desc'; var _ob=document.getElementById('mer-ord-toggle'); if(_ob){ _ob.style.background='var(--sf)'; _ob.style.color='var(--tx)'; _ob.style.borderColor='var(--ln)'; } }
   VB_telaAtual = name;
   try{ document.documentElement.setAttribute('data-vbt', name); }catch(e){}   /* 1.418.0: a grade da tela aberta le a tela atual */
+  if(name==='ant'){ try{ setTimeout(ANT_centra, 0); }catch(e){} }   /* 1.419.7: mede com a tela ja visivel */
   VB_screenTs = Date.now();
   var _elEnt=document.getElementById('screen-'+name);
   if(_elEnt){ _elEnt.classList.remove('vb-enter'); void _elEnt.offsetWidth; _elEnt.classList.add('vb-enter'); }
