@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.419.5</title>
+<title>VB - v1.419.6</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -1368,7 +1368,8 @@ button{ text-transform:inherit; }
         <div class="cl vb-rotfit">TAXA DE JUROS</div>
         <div style="display:flex;align-items:baseline;justify-content:center;gap:1px;">
           <input id="ant-taxa" type="text" inputmode="numeric" placeholder="0,00" onclick="this.select()" style="font-size:20px;font-weight:400;text-align:center;width:60px;">
-          <span class="cs">% a.m.</span>
+          <span class="cs" style="white-space:nowrap;flex-shrink:0;">% a.m.</span>
+          <span id="ant-rendLive" title="RENDIMENTO" style="font-size:9px;letter-spacing:0;color:var(--so);font-weight:600;margin-left:3px;white-space:nowrap;flex-shrink:0;display:none;"></span>
         </div>
       </div>
     </div>
@@ -5086,6 +5087,28 @@ function VB_tirAntReg(r){
    operacoes entram numa linha do tempo unica, com origem na operacao mais antiga, e a TIR
    sai do fluxo inteiro. Mesma regua da operacao isolada: data REAL do vencimento, sem o
    +4 da cobranca. Atrasada (liquido > bruto) fica de fora: nao ha rendimento a medir. */
+/* 1.419.6 (VB 04/12: "estou tendo que salvar a operacao e ir no historico para ver o rendimento"): o RENDIMENTO da operacao
+   (mesma conta do Historico, VB_tirAntReg) aparece pequeno ao lado da taxa na tela de Antecipacao, ao vivo, sem salvar. */
+function ANT_rendLive(){
+  var el=document.getElementById('ant-rendLive'); if(!el) return;
+  var txt='';
+  try{
+    var p=String(document.getElementById('ant-dataOperacao').value||'').split('/');
+    var iso=(p.length===3)?((p[2].length===2?'20'+p[2]:p[2])+'-'+('0'+p[1]).slice(-2)+'-'+('0'+p[0]).slice(-2)):'';
+    var r={valor_liquido:ANT_parseBR(document.getElementById('ant-valorLiquido').value), valor_bruto:ANT_parseBR(document.getElementById('ant-valorBruto').value),
+           data_operacao:iso, titulos:ANT_payloadTitulos()};
+    var t=VB_tirAntReg(r);
+    if(t!=null && isFinite(t)) txt='('+(t>100?'>100':t.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}))+'%)';
+  }catch(e){}
+  if(el.textContent!==txt) el.textContent=txt;
+  el.style.display=txt?'':'none';   /* vazio nao ocupa lugar: a tela sem operacao fica identica a de antes */
+}
+(function(){ var tm=null, roda=function(){ clearTimeout(tm); tm=setTimeout(ANT_rendLive, 250); };
+  var liga=function(){ var s=document.getElementById('screen-ant'); if(!s) return;
+    s.addEventListener('input', roda, true); s.addEventListener('click', roda, true);
+    var pm=document.getElementById('ant-prazoMedio'); if(pm && window.MutationObserver) new MutationObserver(roda).observe(pm,{childList:true,characterData:true,subtree:true});
+    roda(); };
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', liga); else liga(); })();
 function VB_tirAntConj(rows){
   var base=null, itens=[];
   (rows||[]).forEach(function(r){
