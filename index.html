@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.419.4</title>
+<title>VB - v1.419.5</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -14390,7 +14390,7 @@ function REN_proSalvar(){
      copiada -- "O valor fica R$ <saldo novo> dia <nova data>." (mesmo texto do VALOR HOJE). Copia no toque, antes de gravar:
      o iPhone so deixa copiar dentro do toque. */
   var _frOk=false;
-  try{ var _dd=String(d||''); var _fr='O valor fica R$ '+Number(saldo).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' dia '+_dd.slice(8,10)+'/'+_dd.slice(5,7)+'.';
+  try{ var _dd=String(d||''); var _fr='*O valor fica R$ '+Number(saldo).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' dia '+_dd.slice(8,10)+'/'+_dd.slice(5,7)+'.*';   /* 1.419.5: negrito, igual ao Fernandes */
     if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(_fr).then(function(){},function(){}); _frOk=true; } }catch(e){}
   /* o banco guarda o TOTAL da parcela: o que ja entrou mais o que ficou pra frente */
   var total=Math.round((REN_pagoTot(x)+Number(saldo))*100)/100;
@@ -15271,7 +15271,7 @@ function REN_ficha(k, exp){
        parcela PRORROGADA copia "O valor fica R$ <o que falta> dia <nova data>." -- a cobranca do dia a dia e do Fernandes. */
     var _frPro=false;
     if(_frC && x.prorrogada){ var _faltaP=Math.round(((Number(x.valor)||0)-(REN_pagoTot(x)||0))*100)/100;
-      _frC='O valor fica R$ '+_faltaP.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' dia '+String(x.venc).slice(8,10)+'/'+String(x.venc).slice(5,7)+'.'; _frPro=true; }
+      _frC='*O valor fica R$ '+_faltaP.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' dia '+String(x.venc).slice(8,10)+'/'+String(x.venc).slice(5,7)+'.*'; _frPro=true; }
     if(_frC){
       var _fr=_frC.replace(/\n/g,'\\n');
       _vCel='<span onclick="event.stopPropagation();REN_copia(\''+_fr+'\',\''+(_frPro?'Frase da prorroga\u00e7\u00e3o copiada \u2014 \u00e9 s\u00f3 colar no WhatsApp.':'Frase de cobran\u00e7a copiada \u2014 \u00e9 s\u00f3 colar no WhatsApp.')+'\')" style="cursor:pointer;">'+HIST_fmtMoeda(x.valor)+' <span style="font-size:10px;color:var(--so);">\u29c9</span></span>';
@@ -15285,8 +15285,8 @@ function REN_ficha(k, exp){
     if(b) return;
     var vh=REN_valorHoje(x); if(!vh) return;
     var _h=REN_hojeISO().split('-');
-    var _txt='O valor fica R$ '+Number(vh.valor).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})
-            +' dia '+_h[2]+'/'+_h[1]+'.';
+    var _txt='*O valor fica R$ '+Number(vh.valor).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})
+            +' dia '+_h[2]+'/'+_h[1]+'.*';
     hh+='<div style="display:grid;grid-template-columns:1fr;"><div onclick="REN_copia(\''+_txt+'\',\'Frase do atraso copiada \u2014 \u00e9 s\u00f3 colar no WhatsApp.\')" style="cursor:pointer;">'
       +bloco('VALOR HOJE \u00b7 '+vh.pct.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%',
              HIST_fmtMoeda(vh.valor)+' <span style="font-size:10px;color:var(--so);">\u29c9</span>', true)
@@ -15488,7 +15488,8 @@ function REN_fraseCob(x){
   if(!(falta>0.004)) return null;
   var dm=String(x.venc).slice(8,10)+'/'+String(x.venc).slice(5,7);
   var l1=(x.venc<=hoje)?'Ficamos para hoje, confere?':('Ficamos para dia '+dm+', confere?');
-  return l1+'\n'+'R$ '+falta.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' dia '+dm+'.';
+  /* 1.419.5 (VB 04/12, padrao do Fernandes): so a linha do valor em negrito do WhatsApp */
+  return l1+'\n'+'*R$ '+falta.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' dia '+dm+'.*';
 }
 function REN_cobrarCanvas(k, pre){
   /* v1.415.4: pre={x,linhas} -- a conta (SAIDAS) monta as proprias linhas e usa o mesmo desenho */
@@ -17362,7 +17363,7 @@ function CLIP_vencFoto(nome){
   c.textAlign='left';
   var hj=new Date(), ds=('0'+hj.getDate()).slice(-2)+'-'+('0'+(hj.getMonth()+1)).slice(-2)+'-'+hj.getFullYear();
   VB_carimboData(c, W, {fs:12, mg:PAD, y:40, cor:'#bbb', agora:true});
-  var fr='Valor em Atraso: '+HIST_fmtMoeda(tH)+' dia '+(function(d){return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0');})(new Date())+'.';   /* v1.324.2 */
+  var fr='*Valor em Atraso: '+HIST_fmtMoeda(tH)+' dia '+(function(d){return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0');})(new Date())+'.*';   /* v1.324.2; 1.419.5 negrito */
   VB_fotoPreview(cv, 'VB - Parcelas vencidas '+(nome||'')+' '+ds+'.jpg', true);
   VB_fotoFrase=fr;   /* depois do preview, que zera: o COMPARTILHAR copia de novo */
   REN_copia(fr, 'Frase copiada — é só colar.');

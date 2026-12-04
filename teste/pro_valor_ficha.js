@@ -17,5 +17,5 @@ const ARQ=path.resolve(process.argv[2]||path.join(__dirname,'..','index.html'));
   REN_ficha(REN_key(a)); [...document.querySelectorAll('#ren-ficha-ov span[onclick*="REN_copia"]')][0].click(); out.pro=cop; cop=null;
   REN_ficha(REN_key(n)); [...document.querySelectorAll('#ren-ficha-ov span[onclick*="REN_copia"]')][0].click(); out.normal=cop;
   return out; });
- const ok=r.pro==='O valor fica R$ 10.879,00 dia 10/12.'&&/^Ficamos para dia 10\/12/.test(r.normal||'')&&!errs.length;
+ const ok=r.pro==='*O valor fica R$ 10.879,00 dia 10/12.*'&&/^Ficamos para dia 10\/12/.test(r.normal||'')&&!errs.length;
  console.log(JSON.stringify(r),errs.length?errs:'sem erro'); console.log(ok?'OK':'FALHOU'); await b.close(); process.exit(ok?0:1);})();

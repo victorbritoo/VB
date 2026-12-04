@@ -11,4 +11,4 @@ const ARQ=path.resolve(process.argv[2]||path.join(__dirname,'..','index.html'));
   REN_proK='K'; ['renpr-data','renpr-val','renpr-nota'].forEach(id=>{ if(!document.getElementById(id)){ const i=document.createElement('input'); i.id=id; document.body.appendChild(i);} });
   document.getElementById('renpr-data').value='10/12/2026'; document.getElementById('renpr-val').value='10.879,00'; document.getElementById('renpr-nota').value='';
   window.REN_proPode=()=>true; REN_proSalvar(); setTimeout(()=>res(cop),600); }));
- const ok=r==='O valor fica R$ 10.879,00 dia 10/12.'&&!errs.length; console.log(JSON.stringify(r),errs.length?errs:'sem erro'); console.log(ok?'OK':'FALHOU'); await b.close(); process.exit(ok?0:1);})();
+ const ok=r==='*O valor fica R$ 10.879,00 dia 10/12.*'&&!errs.length; console.log(JSON.stringify(r),errs.length?errs:'sem erro'); console.log(ok?'OK':'FALHOU'); await b.close(); process.exit(ok?0:1);})();
