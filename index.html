@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.419.3</title>
+<title>VB - v1.419.4</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -5748,7 +5748,7 @@ function VB_darkToggle(){
   VB_darkApply(on);
 }
 try{ if(localStorage.getItem('vb_dark')==='1') VB_darkApply(true); }catch(e){}
-var VB_VER_DATA='03/12/2026'; /* 1.362.0: data da versao (o changelog saiu do HTML). Atualizar a cada versao, junto com o <title>. */
+var VB_VER_DATA='04/12/2026'; /* 1.362.0: data da versao (o changelog saiu do HTML). Atualizar a cada versao, junto com o <title>. */
 (function(){ /* badge deriva do <title> (versao) e de VB_VER_DATA (data; antes a 1a entrada do changelog).
    Precisa rodar DEPOIS do documento montado: este script vive no meio do body e o
    changelog so aparece milhares de linhas abaixo — rodando na hora, o seletor da data
@@ -10297,10 +10297,11 @@ function PAG_compartilhar(){
      Encontro de contas (sem VALOR TOTAL) nao tem saldo -- vai o total das linhas. */
   (function(){
     var _n=function(v){ return PAG_formatBR(Math.abs(v)); };
-    PAG_frase = modoEC ? ('Total: R$ '+_n(soma)+'.')
+    /* 1.419.4 (VB 04/12, igual ao bot): a frase com VALOR vai em negrito do WhatsApp (*...*); Quitado. sem negrito */
+    PAG_frase = modoEC ? ('*Total: R$ '+_n(soma)+'.*')
       : (Math.abs(saldo)<0.005 ? 'Quitado.'
-      : (saldo<0 ? ('Cr\u00e9dito: R$ '+_n(saldo)+'.')
-                 : ('Saldo: R$ '+_n(saldo)+'.')));
+      : (saldo<0 ? ('*Cr\u00e9dito: R$ '+_n(saldo)+'.*')
+                 : ('*Saldo: R$ '+_n(saldo)+'.*')));
     if(!VB_silentGen) PAG_copiaFrase();
   })();
 
@@ -13783,7 +13784,7 @@ function REN_cpFoto(id){
   try{ r=REN_cobrarCanvas(null, {x:{tab:'cp', rot:String(c.descricao||c.credor||''), dOp:''}, linhas:linhas}); }catch(e){ r=null; }
   if(!r){ VB_toast('N\u00e3o consegui gerar a foto.'); return; }
   var saldo=0; linhas.forEach(function(L){ if(!L.pago) saldo+=L.resta; });
-  var fr=(saldo>0.004)?('Saldo: '+fmt(Math.round(saldo*100)/100)+'.'):'';
+  var fr=(saldo>0.004)?('*Saldo: '+fmt(Math.round(saldo*100)/100)+'.*'):'';   /* 1.419.4: negrito, como em PAGAMENTOS */
   var nome='VB - '+String(REN_rotCurto(c.descricao)||'EXTRATO').replace(/[\/\\:*?"<>|]/g,'').slice(0,60)+'.jpg';
   VB_fotoPreview(r.cv, nome, false);
   VB_fotoFrase=fr;

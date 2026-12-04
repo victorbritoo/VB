@@ -21,7 +21,7 @@ const r=await pg.evaluate(()=>new Promise(res=>{showScreen('ren');
   REN_cpFoto('C1');
   setTimeout(()=>{const ov=document.getElementById('vb-foto-overlay');res({temBtn,vis:ov&&ov.style.display,src:(document.getElementById('vb-foto-img').src||'').slice(0,15),frase:VB_fotoFrase,copiado,pag:PAG_pagamentos[0].desc});},700);}));
 console.log(w,JSON.stringify(r));
-if(!(r.temBtn&&r.vis==='block'&&r.src.indexOf('data:image')===0&&r.frase==='Saldo: R$ 15.553,00.'&&r.pag==='NAO MEXER')){falhas++;console.log('FALHA',w);}
+if(!(r.temBtn&&r.vis==='block'&&r.src.indexOf('data:image')===0&&r.frase==='*Saldo: R$ 15.553,00.*'&&r.pag==='NAO MEXER')){falhas++;console.log('FALHA',w);}
 if(PASTA){fs.mkdirSync(PASTA,{recursive:true});await pg.screenshot({path:path.join(PASTA,'extrato_'+w+'.png')});const s=await pg.evaluate(()=>document.getElementById('vb-foto-img').src);fs.writeFileSync(path.join(PASTA,'extrato_foto.jpg'),Buffer.from(s.split(',')[1],'base64'));}
 await pg.context().close();}
 await b.close();console.log(erros?'ERROS '+erros:'sem erro de JS',falhas?'FALHAS '+falhas:'tudo ok');process.exit(erros||falhas?1:0);})();
