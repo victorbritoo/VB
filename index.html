@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.419.7</title>
+<title>VB - v1.420.0</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -12503,7 +12503,13 @@ window.addEventListener('scroll', function(){
 function VB_apelidosCarrega(){
   if(VB_apelidos!==null) return;
   VB_apelidos='loading';
-  sb.from('clientes').select('nome,apelido').limit(3000).then(function(res){
+  /* 1.420.0 (VB 04/12: "o apelido nao aparece no card da venda"): a operacao guarda o nome como foi DIGITADO na hora; se depois o cadastro
+     ganha o nome completo e um apelido, o nome guardado nao bate mais com o cadastro e o apelido sumia. As operacoes ligadas ao cliente
+     pelo cliente_id ensinam o nome antigo: nome guardado -> apelido do cliente ligado. Nao vale quando o nome guardado e o nome de outro
+     cliente nem quando aponta para dois clientes. */
+  var _ops=function(t){ return new Promise(function(ok){ try{ sb.from(t).select('cliente,cliente_id').limit(5000).then(function(r){ ok((r&&!r.error&&r.data)||[]); }, function(){ ok([]); }); }catch(e){ ok([]); } }); };
+  Promise.all([sb.from('clientes').select('id,nome,apelido').limit(3000), _ops('vendas'), _ops('antecipacoes'), _ops('financiamentos_hist')]).then(function(_tudo){
+    var res=_tudo[0], _lig=[].concat(_tudo[1],_tudo[2],_tudo[3]);
     VB_apelidos={}; VB_apelidosPU={};
     if(!res.error){
       var _dados=res.data||[], _pu={};
@@ -12518,6 +12524,13 @@ function VB_apelidosCarrega(){
         var k=VB_nomePUS(String(c.nome)).toUpperCase();
         if(k && _pu[k]===1) VB_apelidosPU[k]=ap;
       });
+      try{
+        var _porId={}, _nomes={}, _dono={};
+        _dados.forEach(function(c){ if(c.id!=null) _porId[String(c.id)]=c; if(c.nome) _nomes[String(c.nome).trim().toUpperCase()]=1; });
+        _lig.forEach(function(o){ if(!o || o.cliente_id==null || !o.cliente) return; var s=String(o.cliente).trim().toUpperCase(), i=String(o.cliente_id);
+          if(!s || _nomes[s]) return; _dono[s]=(_dono[s]==null||_dono[s]===i)?i:'*'; });
+        Object.keys(_dono).forEach(function(s){ var c=_porId[_dono[s]]; if(c && c.apelido && !VB_apelidos[s]) VB_apelidos[s]=String(c.apelido).trim().toUpperCase(); });
+      }catch(e){}
     }
     try{ if(typeof VB_telaAtual!=='undefined' && VB_telaAtual==='mer') MER_load(); }catch(e){}
   });
@@ -20809,6 +20822,7 @@ function CLI_load(){
   sb.from('clientes').select('*').or('ativo.is.null,ativo.eq.true').order('nome',{ascending:true}).then(function(res){
     if(res.error){ VB_erro(res.error.message); return; }
     CLI_rows=res.data||[]; CLI_render();
+    try{ if(typeof MESA_gesPendAbre==='function') MESA_gesPendAbre(); }catch(e){}
     if(CLI_pendFichaId!=null){ var _id=CLI_pendFichaId; CLI_pendFichaId=null;
       for(var _i=0;_i<CLI_rows.length;_i++){ if(String(CLI_rows[_i].id)===String(_id)){ CLI_ficha(_i); break; } } }
   });
@@ -23774,6 +23788,9 @@ function MESA_ir(s){
      na tela aberta o VB da barra e o unico VB. Se a tela atual foi aberta A PARTIR do Historico (ABRIR OPERACAO, PAGAMENTO...),
      o VB volta para o Historico como estava (card aberto, mesma altura), igual ao VB da tela fechada. Entrou pela barra: vai para a Home. */
   if(s==='home' && VB_telaAnterior==='hist' && VB_telaAtual!=='hist' && VB_telaAtual!=='home'){ MESA_fechaLeitura(); VB_voltarDeTela(); return; }
+  /* 1.420.0 (VB 04/12: "entro em CLIENTES, aperto no VB para voltar para a lista de Cadastros e vai direto para a Home"):
+     CLIENTES, SOCIOS e CONTRATOS so se abrem por Cadastros; o VB da barra volta um degrau (Cadastros), como na tela fechada. De Cadastros, Home. */
+  if(s==='home' && VB_telaAnterior==='ges' && (VB_telaAtual==='cli'||VB_telaAtual==='soc'||VB_telaAtual==='con')){ MESA_fechaLeitura(); VB_voltarDeTela(); return; }
   MESA_fechaLeitura();
   if(VB_telaAtual===s){ VB_rolaPara(0); return; }
   /* a faixa faz o mesmo que o botao da Home (PIN_request): tela de operacao com operacao SALVA
@@ -25124,7 +25141,7 @@ function MESA_gesPinta(forca){
   var ult=d.cli.slice().sort(function(a,b){ return String(b.created_at||'').localeCompare(String(a.created_at||'')); }).slice(0,5);
   h+='<div style="font-size:10px;letter-spacing:2px;color:var(--so);font-weight:600;margin:16px 4px 7px;">ÚLTIMOS CADASTROS</div>';
   h+=ult.map(function(c){
-    return '<div onclick="CLIP_abrir(this.getAttribute(\'data-n\'),this.getAttribute(\'data-i\'))" data-n="'+HIST_esc(c.nome||'')+'" data-i="'+HIST_esc(String(c.id))+'" style="background:var(--sf);border:0.5px solid var(--ln2);border-radius:12px;padding:9px 12px;margin-bottom:6px;cursor:pointer;">'
+    return '<div onclick="MESA_gesCli(this.getAttribute(\'data-n\'),this.getAttribute(\'data-i\'))" data-n="'+HIST_esc(c.nome||'')+'" data-i="'+HIST_esc(String(c.id))+'" style="background:var(--sf);border:0.5px solid var(--ln2);border-radius:12px;padding:9px 12px;margin-bottom:6px;cursor:pointer;">'
       +'<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;"><span style="font-size:12px;font-weight:700;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+HIST_esc(String(c.nome||'').toUpperCase())+'</span><span style="font-size:10px;color:var(--so);white-space:nowrap;flex:none;">'+MESA_dt(c.created_at)+'</span></div>'
       +'<div style="font-size:10px;color:var(--mu);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+HIST_esc(c.cpf||'SEM CPF')+'</div></div>';
   }).join('');
@@ -25317,6 +25334,19 @@ function MESA_cliPan(nome){
   MESA_sel=(i>=0)?('k:'+i):null;
   CLIP_abrir(nome, i>=0?CLI_rows[i].id:null);
   try{ MESA_marca(); }catch(e){}
+}
+/* 1.420.0 (VB 04/12: "clicar no nome nos ULTIMOS CADASTROS tem que abrir a folha igual a do caminho pelo botao CLIENTES, com a opcao
+   de ver os dados"): o toque leva para a tela CLIENTES e abre o panorama do cliente ja marcado na lista (com o botao CADASTRO).
+   Antes abria o panorama solto em cima de Cadastros, sem o CADASTRO. O VB da barra volta para Cadastros. */
+var MESA_gesPend=null;
+function MESA_gesCli(nome, id){ MESA_gesPend={nome:nome, id:id}; showScreen('cli'); }
+function MESA_gesPendAbre(){
+  var p=MESA_gesPend; if(!p) return; MESA_gesPend=null;
+  if(!(typeof MESA_on!=='undefined' && MESA_on) || VB_telaAtual!=='cli') return;
+  var i=MESA_cliIdx(p.nome, p.id);
+  MESA_sel=(i>=0)?('k:'+i):null;
+  CLIP_abrir(p.nome, i>=0?CLI_rows[i].id:p.id);
+  try{ MESA_marca(); var e=document.querySelector('#screen-cli .vbm-sel'); if(e && e.scrollIntoView) e.scrollIntoView({block:'center'}); }catch(e2){}
 }
 function MESA_cliCad(nome, id){
   var i=MESA_cliIdx(nome, id);
