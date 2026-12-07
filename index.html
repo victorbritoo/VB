@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.421.0</title>
+<title>VB - v1.421.1</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -19771,6 +19771,7 @@ var VEN_resumoAtual=null, VEN_resumoAtualRow=null, VEN_socioExtra=null, VEN_foto
    O vinculo e mercadorias.venda_id e os gastos vivem em mercadoria_custos. Carrega por conta
    propria porque a folha abre pelo Historico, sem passar pelo Estoque (onde MER_gastos nasce). */
 var VEN_custoDet=null; // null | 'loading' | mapa venda_id -> {compra, itens:[{d,v}]}
+var VEN_custoDetTs=0;
 function VEN_custoDetCarrega(cb){
   if(VEN_custoDet && VEN_custoDet!=='loading'){ if(cb) cb(); return; }
   VEN_custoDet='loading';
@@ -19791,7 +19792,7 @@ function VEN_custoDetCarrega(cb){
       var vid=pecaDe[String(g.mercadoria_id)]; if(!vid||!mapa[vid]) return;
       mapa[vid].itens.push({d:String(g.descricao||'GASTO').toUpperCase(), v:Number(g.valor)||0});
     });
-    VEN_custoDet=mapa;
+    VEN_custoDet=mapa; VEN_custoDetTs=Date.now();
     if(cb) cb();
   }).catch(function(){ VEN_custoDet={}; if(cb) cb(); });
 }
@@ -19909,9 +19910,19 @@ function VEN_resumoSocioCopiar(d){
     } else fallback();
   }catch(e){ fallback(); }
 }
-function VEN_resumoSocioSheet(r, dcHint){
+function VEN_resumoSocioSheet(r, dcHint, _t){
+  _t=_t||0;
+  /* 1.421.1 (VB 07/12: "acho que era pra mostrar os custos?"): o detalhe do custo (COMPRA + gastos) vinha de um mapa lido UMA vez por
+     sessao. Venda feita ou gasto lancado depois da leitura nao estavam no mapa e o resumo saia so com CUSTO. Agora o resumo rele o mapa
+     ao abrir (se tem mais de 5 s ou nao tem esta venda); logo depois de salvar, a ligacao peca-venda ainda pode estar sendo gravada:
+     tenta de novo ate 3 vezes. */
+  if(VEN_custoDet && VEN_custoDet!=='loading' && r && (Date.now()-VEN_custoDetTs>5000 || !VEN_custoDet[String(r.id)]) && _t<(dcHint?4:1)){
+    VEN_custoDet=null;
+    setTimeout(function(){ VEN_custoDetCarrega(function(){ VEN_resumoSocioSheet(r, dcHint, _t+1); }); }, _t?700:0);
+    return;
+  }
   if(!VEN_custoDet || VEN_custoDet==='loading'){
-    if(VEN_custoDet!=='loading') VEN_custoDetCarrega(function(){ VEN_resumoSocioSheet(r, dcHint); });
+    if(VEN_custoDet!=='loading') VEN_custoDetCarrega(function(){ VEN_resumoSocioSheet(r, dcHint, _t+1); });
     return;
   }
   var d=VEN_resumoSocioDados(r, dcHint);
