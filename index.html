@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.422.1</title>
+<title>VB - v1.423.0</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -21761,8 +21761,8 @@ function NP_abrirR(r){
   if((Number(r.valor_liquido)||0)>(Number(r.valor_bruto)||0)){ VB_toast('Operação atrasada não gera NP.'); return; }
   if(!NP_titulos(r).length){ VB_toast('Sem títulos com data e valor.'); return; }
   NP_r=r; NP_pdf=null;
-  if(r.np){ NP_st=JSON.parse(JSON.stringify(r.np)); NP_norm(); NP_render(); NP_repsEc(); return; }
-  NP_st=NP_vazio(); NP_st.emit.nome=String(r.cliente||'').toUpperCase(); NP_render();
+  if(r.np){ NP_st=JSON.parse(JSON.stringify(r.np)); NP_norm(); if(r._ven) NP_st.fora=(r._fora||[]).slice(); NP_render(); NP_repsEc(); return; }
+  NP_st=NP_vazio(); if(r._ven) NP_st.fora=(r._fora||[]).slice(); NP_st.emit.nome=String(r.cliente||'').toUpperCase(); NP_render();
   /* 1.304.2: sem NP nesta operacao, o emitente e o dono da op (dados do cadastro, PJ se tem CNPJ,
      representantes da empresa); beneficiaria e avalistas vem da ultima NP do mesmo cliente. */
   var qc=r.cliente_id ? sb.from('clientes').select('*').eq('id', r.cliente_id).limit(1)
@@ -21945,7 +21945,8 @@ function NP_render(){
   var cpfX='inputmode="numeric" oninput="CLI_maskCPF(this)"';
   var h='<div style="width:100%;max-width:460px;max-height:88vh;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--sf);border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));font-family:-apple-system,sans-serif;">'
     +'<div style="text-align:center;font-size:11px;letter-spacing:2px;color:var(--tx);font-weight:600;margin-bottom:4px;">NOTAS PROMISSÓRIAS</div>'
-    +'<div style="text-align:center;font-size:11px;color:var(--mu);margin:-6px 0 10px;">'+ts.length+' NOTA'+(ts.length>1?'S':'')+' · '+NP_moeda(tot)+' · EMISSÃO '+NP_fmtDt(NP_emissao(r))+'</div>';
+    +'<div style="text-align:center;font-size:11px;color:var(--mu);margin:-6px 0 10px;">'+ts.length+' NOTA'+(ts.length>1?'S':'')+' · '+NP_moeda(tot)+' · EMISSÃO '+NP_fmtDt(NP_emissao(r))
+    +((r._ven && r._fora && r._fora.length)?('<br>FORA '+r._fora.length+' J\u00c1 PAGA'+(r._fora.length>1?'S':'')):'')+'</div>';
   h+=cmp('BENEFICIÁRIA','<select id="np-ben" onchange="NP_set(\'ben\',this.value)" style="'+SL+'"><option value="com"'+(s.ben==='com'?' selected':'')+'>VB COMÉRCIO SERVIÇOS E COBRANÇAS EIRELI – ME</option><option value="fact"'+(s.ben==='fact'?' selected':'')+'>VB FACTORING E FOMENTO MERCANTIL LTDA</option></select>');
   h+='<div style="'+SEC+'">EMITENTE</div>';
   h+=cmp(s.tipo==='pj'?'RAZÃO SOCIAL':'NOME', inp('np-en',s.emit.nome,'NOME','autocomplete="off" onchange="NP_puxa(\'e\')"'));
@@ -23440,22 +23441,57 @@ function CTR_finSalvarRegistro(blob, fname, nome, cpf, desc, total, finId){
    (titulos = parcelas em dinheiro; a troca nunca entra), e todo o resto da NP serve igual.
    Numeracao: ordem de vencimento, empate na ordem da venda -- a mesma das vendas novas (v1.325.0).
    Emissao: a data gravada na NP (np.emissao) ou a data da venda. Registro em contratos.np_venda_id. */
-function NP_venR(v){
+/* 1.423.0 (VB 07/12: "o cliente paga a entrada e depois eu gero as promissorias; a NP vai com a parcela que ele ja pagou"):
+   NP de VENDA sai so com as parcelas que ainda nao foram pagas por inteiro. `fora` = indices (como em ENTRADAS: posicao na lista
+   de parcelas da venda; no modo simples, a k-esima parcela depois da entrada) que ja tinham baixa total quando a NP foi gerada.
+   Fica gravado na NP (np.fora): reabrir uma NP antiga mostra exatamente as notas daquele dia. Parcial nao sai (ainda deve). */
+function NP_venTits(v, fora){
+  var f={}; (fora||[]).forEach(function(i){ f[String(i)]=1; });
+  var out=[];
+  try{
+    var pj=v.parcelas ? (typeof v.parcelas==='string'?JSON.parse(v.parcelas):v.parcelas) : null;
+    if(pj && pj.length){
+      pj.forEach(function(p, ix){ if(!p || p.t) return; var vv=REN_num(p.v); if(!(vv>0) || !p.d) return; if(f[String(ix)]) return; out.push({d:p.d, v:CTR_fmtV(vv), idx:ix}); });
+      if(out.length || pj.some(function(p){ return p && !p.t && REN_num(p.v)>0; })) return out;
+    }
+  }catch(e){}
   var ps=CTR_parcelasDaVenda(v).filter(function(p){ return !p.t; });
-  return {_ven:1, id:v.id, cliente:v.cliente||'', cliente_id:v.cliente_id, nome:'', simulacao:v.simulacao,
-    titulos:ps.map(function(p){ return {d:p.d, v:CTR_fmtV(p.v)}; }),
+  var n=Number(v.quantidade_parcelas)||0, ent=ps.length>n?1:0;
+  ps.forEach(function(p, k){ var ix=k-ent; if(ix>=0 && f[String(ix)]) return; out.push({d:p.d, v:CTR_fmtV(p.v), idx:(ix>=0?ix:null)}); });
+  return out;
+}
+function NP_venFora(v){
+  return new Promise(function(ok){
+    try{
+      sb.from('parcela_baixas').select('parcela_idx,valor_recebido').eq('op_tab','ven').eq('op_id', String(v.id)).then(function(res){
+        var bx=(res&&res.data)||[], tits=NP_venTits(v, []), fora=[];
+        tits.forEach(function(t){ if(t.idx==null) return;
+          var rec=bx.filter(function(b){ return Number(b.parcela_idx)===t.idx; }).reduce(function(a,b){ return a+(Number(b.valor_recebido)||0); },0);
+          if(rec>=REN_num(t.v)-0.01) fora.push(t.idx); });
+        ok(fora);
+      }, function(){ ok([]); });
+    }catch(e){ ok([]); }
+  });
+}
+function NP_venR(v, fora){
+  if(fora===undefined) fora=(v.np&&v.np.fora)||[];
+  return {_ven:1, id:v.id, cliente:v.cliente||'', cliente_id:v.cliente_id, nome:'', simulacao:v.simulacao, _fora:fora,
+    titulos:NP_venTits(v, fora).map(function(t){ return {d:t.d, v:t.v}; }),
     data_operacao:(v.np&&v.np.emissao)||String(v.data_venda||v.created_at||'').slice(0,10),
     np:v.np||null, _desc:v.descricao||''};
 }
 function NPV_porta(idx){
   var v=HIST_rowsCache&&HIST_rowsCache[idx]; if(!v) return;
-  var pr=NP_venR(v);
+  NP_venFora(v).then(function(_fora){
+  var pr=NP_venR(v, _fora);
+  if(!pr.titulos.length){ VB_toast('Todas as parcelas j\u00e1 foram pagas.'); return; }
   sb.from('contratos').select('*').eq('np_venda_id', String(v.id)).order('created_at',{ascending:false}).then(function(res){
     var arr=(!res.error && res.data)?res.data:[];
     if(!arr.length){ NP_abrirR(pr); return; }
     var c=arr.filter(function(x){ return x.assinado_em; })[0] || arr[0];
     CON_fichaObj(c, function(){ NP_abrirR(pr); });
   }).catch(function(){ NP_abrirR(pr); });
+  });
 }
 /* 1.328.0: DOCUMENTOS da venda -- contrato e NP no mesmo botao, com o estado de cada um. */
 function DOC_dm(iso){ var s=String(iso||'').slice(0,10).split('-'); return s.length===3?(s[2]+'/'+s[1]):''; }
