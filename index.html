@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.421.2</title>
+<title>VB - v1.422.0</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -8095,6 +8095,7 @@ function VEN_confirmarOperacao(btn){
           }, 1200);
         });
     }
+    var _midTroca=VEN_merVinculo||null;   /* 1.422.0: a peca vendida, antes de o vinculo de tela ser zerado */
     // vínculo com o estoque: baixa o item puxado e mantém a data da venda em sincronia
     (function(){
       if(row.simulacao){
@@ -8127,6 +8128,7 @@ function VEN_confirmarOperacao(btn){
       }
       var vendaId=VEN_currentOperationId; if(!vendaId) return;
       var dv=row.data_venda;
+      if(VEN_merVinculo && !ehAtualizacao){ (function(_mid){ VEN_exDaVenda(vendaId, _mid).then(function(_ex){ try{ VEN_repAutoExtra(vendaId, row, _ex); }catch(e){} }); })(VEN_merVinculo); }
       if(VEN_merVinculo){
         sb.from('mercadorias').update({status:'vendida', venda_id:vendaId, data_venda:dv, baixa_em:VB_carimbo()}).eq('id', VEN_merVinculo).select()
           .then(function(r2){ if(!r2.error){ VB_toast('Item baixado no estoque.');
@@ -8176,7 +8178,11 @@ function VEN_confirmarOperacao(btn){
       var _cliCurto=_cliParts.length>1?(_cliParts[0]+' '+_cliParts[_cliParts.length-1]):(_cliParts[0]||'');
       var forn='TROCA — '+(_mdlLimpo||'?')+(_cliCurto?(' · '+_cliCurto):'');
       var _i=0;
-      (function proximo(){
+      /* 1.422.0: o que foi pago em relogio e capital do socio na peca que entrou (regra do NEGOCIO; antes a peca nascia sem socio e a
+         parte dele ficava sem lugar). Capital dele na peca = parte dele da troca, rateada pelo valor de cada relogio recebido. */
+      var _divT=null;
+      VEN_exDaVenda(vendaId, _midTroca).then(function(_exT){ try{ var _x=VEN_socioDiv(row, _exT); _divT=_x?_x.div:null; }catch(e){} proximo(); });
+      function proximo(){
         if(_i>=pend.length){
           var pl=VEN_parcelas.map(function(p){ return {v:(p.valor||''),d:(p.data||''),o:(p.obs||''),t:(p.troca?{m:(p.troca.modelo||''),sn:(p.troca.sn||''),mid:(p.troca.mid||null)}:undefined)}; });
           sb.from('vendas').update({parcelas:pl}).eq('id',vendaId).then(function(){ VEN_snapshot=VEN_assinatura(); VB_dirtyPaintTela('ven'); });
@@ -8188,12 +8194,13 @@ function VEN_confirmarOperacao(btn){
         var custo=VEN_parseBR(p.valor)||0;
         var _spT=MER_splitMarca(modelo);
         var mrow={ descricao:(modelo||'RELÓGIO EM TROCA'), marca:(_spT.marca||null), modelo:((_spT.marca?_spT.modelo:modelo)||null), sn:((p.troca.sn||'').toUpperCase()||null), custo:(custo>0?custo:null), data_compra:dv, fornecedor:forn, pagamento:'TROCA', status:'estoque', venda_troca_id:vendaId };
+        if(_divT && _divT.troca>0 && _divT.socioTroca>0.005 && custo>0){ var _vsP=Math.round(_divT.socioTroca*(custo/_divT.troca)*100)/100; if(_vsP>0 && _vsP<=custo){ mrow.socio=row.socio; mrow.valor_socio=_vsP; } }
         sb.from('mercadorias').insert(mrow).select().then(function(rm){
           if(!rm.error && rm.data && rm.data[0]){ p.troca.mid=rm.data[0].id; try{ VB_log('ESTOQUE','criou',(modelo||'RELÓGIO EM TROCA'),'Entrada por troca · venda '+(vendaLabel||'')); }catch(e){} }
           else if(rm.error){ VB_toast('Troca não criou no estoque: '+(rm.error.message||rm.error.code||'erro')); console.log('troca insert error:', rm.error); }
           _i++; proximo();
         });
-      })();
+      }
     })();
     // SN da troca desce pro estoque quando editado depois (venda -> estoque, só quando a venda tem SN preenchido)
     (function(){
@@ -14711,11 +14718,12 @@ function REN_abrir(){
       var _vTroca=0;
       try{ (r.parcelas||[]).forEach(function(pp){ if(pp && (pp.t || pp.troca)) _vTroca+=(VEN_parseBR((pp.v||pp.valor)||'')||0); }); }catch(e){}
       _vTroca=Math.round(_vTroca*100)/100;
+      var _vsCheio=vsTot, _vTr=0;
       if(_vTroca>0 && vt2>0){
-        vt2=Math.round(Math.max(0, vt2-_vTroca)*100)/100;
+        vt2=Math.round(Math.max(0, vt2-_vTroca)*100)/100; _vTr=_vTroca;
         if(!consig2) vsTot=Math.round(vsTot*(vt2>0?(vt2/(vt2+_vTroca)):0)*100)/100;
       }
-      opInfo['ven|'+String(r.id)]={socio:VB_nomeCurto(r.socio), vs:Math.round(vsTot*100)/100, vt:vt2, lbl:(consigCap2?'CONSIG':'S\u00d3CIO'), consig:consig2, consigCap:consigCap2, pctVB:pctVB2};
+      opInfo['ven|'+String(r.id)]={vsCheio:Math.round(_vsCheio*100)/100, vTroca:_vTr, socio:VB_nomeCurto(r.socio), vs:Math.round(vsTot*100)/100, vt:vt2, lbl:(consigCap2?'CONSIG':'S\u00d3CIO'), consig:consig2, consigCap:consigCap2, pctVB:pctVB2};
     });
     (res[1].data||[]).forEach(function(r){
       REN_finMap[String(r.id)]=r;
@@ -14783,6 +14791,17 @@ function REN_abrir(){
     })();
     /* v1.317.0 REPASSE ADIANTADO: o socio recebeu antes do cliente pagar. Uma linha por parcela. */
     var adi={}; (((res[13]&&!res[13].error&&res[13].data)||[])).forEach(function(a){ adi[a.op_tab+'|'+a.op_id+'|'+a.parcela_idx]=a; });
+    /* 1.422.0 (VB 07/12: "o custo tira da primeira parcela; o relogio que entrou fica metade para cada e as parcelas sao metade de cada"):
+       venda de sociedade COM TROCA e com gasto adiantado pelo VB. Antes o alvo do socio em dinheiro era o total dele na proporcao
+       dinheiro/venda, o que diluia o gasto do VB tambem dentro do relogio da troca (48,7% / 51,3% num 50/50). Agora o gasto sai do
+       DINHEIRO e todo o resto (troca e parcelas) divide pela parte do socio: parte = total dele / (venda - gasto).
+       Sem gasto a conta e identica a de antes. Mesma funcao que a venda usa ao salvar (VEN_socioDiv). */
+    try{ Object.keys(opInfo).forEach(function(k){
+      if(k.slice(0,4)!=='ven|') return; var oi=opInfo[k];
+      if(!oi || oi.consig || !(oi.vTroca>0)) return;
+      var ex=Number(exVenda[k.slice(4)])||0; if(!(ex>0)) return;
+      var d=VEN_socioDivNum(oi.vsCheio, oi.vt, oi.vTroca, ex); if(d) oi.vs=d.socioCash;
+    }); }catch(e){}
     REN_cache={itens:itens, bx:bx, map:map, semTabela:semTabela, opInfo:opInfo, prev:prev, pags:pags, notas:notas, cp:cp, cpPag:cpPag, cpErro:cpErro, pro:pro, cr:crRows, crErro:crErro, exVenda:exVenda, exNomes:exNomes, adi:adi};
     try{ setTimeout(REN_cpCredorRetro, 1500); }catch(e){}
     REN_render();
@@ -19795,6 +19814,74 @@ function VEN_custoDetCarrega(cb){
     VEN_custoDet=mapa; VEN_custoDetTs=Date.now();
     if(cb) cb();
   }).catch(function(){ VEN_custoDet={}; if(cb) cb(); });
+}
+/* 1.422.0: divisao do socio numa venda com gasto adiantado pelo VB (ex) e, talvez, troca.
+   parte = total do socio / (venda - gasto). Em dinheiro ele leva parte x (dinheiro - gasto); o resto do total dele mora no relogio da troca.
+   Dinheiro menor que o gasto: ele nao leva dinheiro e o que faltou do gasto vira parte maior do VB no relogio (decisao do VB 07/12). */
+function VEN_socioDivNum(vsTot, cash, troca, ex){
+  vsTot=Number(vsTot)||0; cash=Number(cash)||0; troca=Number(troca)||0; ex=Math.max(0, Number(ex)||0);
+  var tot=cash+troca; if(!(vsTot>0) || !(tot-ex>0)) return null;
+  var s=vsTot/(tot-ex);
+  var sc=Math.round(s*Math.max(0, cash-ex)*100)/100; if(sc>vsTot) sc=vsTot;
+  return {parte:s, socioCash:sc, socioTroca:Math.round((vsTot-sc)*100)/100, cash:cash, troca:troca, ex:ex};
+}
+/* a venda como esta gravada -> {div, cashIdx:[{idx,v,iso}]} ; null quando nao e sociedade (consignada fora) */
+function VEN_socioDiv(row, ex){
+  if(!row) return null;
+  var c=Number(row.custo)||0, vs=Number(row.valor_socio)||0;
+  if(!(row.socio && vs>0 && c>0 && vs<=c)) return null;
+  try{ if(VB_consigVen(row.socio, vs, c, row.lucro_vb_pct)) return null; }catch(e){}
+  var tot=Number(row.valor_total)||0, pVB=(row.lucro_vb_pct!=null&&row.lucro_vb_pct!=='')?Number(row.lucro_vb_pct):50;
+  var vsTot=vs+Math.max(0, tot-c)*(1-pVB/100);
+  var cash=0, troca=0, lst=[];
+  if(row.parcelas && row.parcelas.length){
+    row.parcelas.forEach(function(p, ix){ var v=VEN_parseBR((p&&(p.v||p.valor))||'')||0; if(!(v>0)) return;
+      if(p.t || p.troca){ troca+=v; return; }
+      var m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(p.d||p.data||'').trim()); if(!m) return;
+      cash+=v; lst.push({idx:ix, v:v, iso:m[3]+'-'+m[2]+'-'+m[1]}); });
+  } else {
+    var n=Number(row.quantidade_parcelas)||0, vp=Number(row.valor_parcela)||0, d1=String(row.data_primeira_parcela||'').slice(0,10);
+    if(!(n>0 && vp>0 && d1)) return null;
+    for(var k=0;k<n;k++){ cash+=vp; lst.push({idx:k, v:vp, iso:REN_addMesISO(d1,k)}); }
+  }
+  var d=VEN_socioDivNum(vsTot, Math.round(cash*100)/100, Math.round(troca*100)/100, ex); if(!d) return null;
+  lst.sort(function(a,b){ return a.iso<b.iso?-1:(a.iso>b.iso?1:(a.idx-b.idx)); });
+  return {div:d, lst:lst, vsTot:vsTot};
+}
+/* gastos COBRAR da peca vendida (o que o VB adiantou) */
+function VEN_exDaVenda(vendaId, mid){
+  return new Promise(function(ok){
+    var le=function(id){ if(!id){ ok(0); return; }
+      sb.from('mercadoria_custos').select('valor,cobrar').eq('mercadoria_id', id).then(function(rg){
+        var e=0; (((rg&&rg.data)||[])).forEach(function(g){ if(g.cobrar) e+=Number(g.valor)||0; }); ok(Math.round(e*100)/100); }, function(){ ok(0); }); };
+    try{
+      if(mid){ le(mid); return; }
+      sb.from('mercadorias').select('id').eq('venda_id', vendaId).then(function(rq){ le(rq&&rq.data&&rq.data[0]&&rq.data[0].id); }, function(){ ok(0); });
+    }catch(e){ ok(0); }
+  });
+}
+/* venda NOVA de sociedade com gasto adiantado: o repasse combinado ja nasce gravado com o gasto saindo do topo da 1a parcela
+   (a regua da casa; antes so valia depois de abrir e salvar o REPASSE COMBINADO). Mesma conta da folha (REN_prevCalcExtra). */
+function VEN_repAutoExtra(vendaId, row, ex){
+  if(!(ex>0) || !vendaId) return;
+  var x=VEN_socioDiv(row, ex); if(!x || !x.lst.length) return;
+  var resta=x.div.socioCash, aberto=x.div.cash, tira=Math.min(ex, aberto), pote=Math.round((aberto-tira)*100)/100;
+  var prop=(pote>0)?(resta/pote):0, sobra=tira, soma=0, linhas=[];
+  x.lst.forEach(function(p, n){
+    var corte=Math.min(p.v, sobra); sobra=Math.round((sobra-corte)*100)/100;
+    var v=Math.round((p.v-corte)*prop*100)/100;
+    if(n===x.lst.length-1) v=Math.min(p.v, Math.max(0, Math.round((resta-soma)*100)/100));
+    soma=Math.round((soma+v)*100)/100;
+    linhas.push({op_tab:'ven', op_id:String(vendaId), parcela_idx:p.idx, valor:v});
+  });
+  sb.from('repasse_previsto').select('parcela_idx').eq('op_tab','ven').eq('op_id', String(vendaId)).limit(1).then(function(rr){
+    if(rr && rr.data && rr.data.length) return;   /* ja existe combinado: nao mexe */
+    sb.from('repasse_previsto').insert(linhas).then(function(r2){
+      if(r2 && r2.error) return;
+      try{ VB_log('RECEB\u00cdVEIS','combinou repasse', row.descricao||'', 'Autom\u00e1tico \u00b7 custo de '+HIST_fmtMoeda(ex)+' sai da 1\u00aa parcela \u00b7 '+linhas.length+' parcelas'); }catch(e){}
+      try{ REN_cache=null; }catch(e){}
+    });
+  });
 }
 function VEN_resumoSocioDados(r, dcHint){
   if(!r) return null;
