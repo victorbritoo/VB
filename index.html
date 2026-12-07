@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.420.0</title>
+<title>VB - v1.421.0</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -5784,7 +5784,7 @@ function VB_darkToggle(){
   VB_darkApply(on);
 }
 try{ if(localStorage.getItem('vb_dark')==='1') VB_darkApply(true); }catch(e){}
-var VB_VER_DATA='04/12/2026'; /* 1.362.0: data da versao (o changelog saiu do HTML). Atualizar a cada versao, junto com o <title>. */
+var VB_VER_DATA='07/12/2026'; /* 1.362.0: data da versao (o changelog saiu do HTML). Atualizar a cada versao, junto com o <title>. */
 (function(){ /* badge deriva do <title> (versao) e de VB_VER_DATA (data; antes a 1a entrada do changelog).
    Precisa rodar DEPOIS do documento montado: este script vive no meio do body e o
    changelog so aparece milhares de linhas abaixo — rodando na hora, o seletor da data
@@ -19527,6 +19527,25 @@ function VEN_cronoTir(){
      vez faria o rotulo mentir (compra em 3x virava 4x). Mesma regua do VB_cronoQtd. */
   return {tir:tir, qtd:lin.length + ((fr<0.98)?1:0)};
 }
+/* ciclo curto: maior saldo negativo do SEU caixa, dias com saldo negativo e o rotulo da compra (1+3X / 4X). null = sem parcela de compra. */
+function VEN_cronoCurto(){
+  var lin=(VEN_crono||[]).filter(function(l){ return Number(l.valor)>0 && l.venc; });
+  if(!lin.length) return null;
+  VEN_cronoCF=null; try{ VEN_cronoTir(); }catch(e){}
+  var x=VEN_cronoCF; if(!x || !x.cf || !x.cf.length) return null;
+  var o=x.cf.slice().sort(function(a,b){ return a.d-b.d; }), bal=0, min=0, dias=0;
+  for(var i=0;i<o.length;i++){
+    bal+=o[i].v;
+    if(i+1<o.length && o[i+1].d===o[i].d) continue;
+    if(bal<min) min=bal;
+    if(i+1<o.length && bal<-0.005) dias+=(o[i+1].d-o[i].d);
+  }
+  var ent=o.filter(function(f){ return f.v<0 && f.d<=0.5; }).length>0;
+  var sai=o.filter(function(f){ return f.v<0; }).length;
+  var pico=-min;
+  var pk=(pico>=1000)?('R$ '+(Math.round(pico/100)/10).toLocaleString('pt-BR')+'K'):('R$ '+Math.round(pico).toLocaleString('pt-BR'));
+  return {pico:(pico>0.005?pico:0), pk:pk, dias:Math.round(dias), rot:(ent&&sai>1)?('1+'+(sai-1)+'X'):(sai+'X')};
+}
 function VEN_seuDinPinta(){
   var el=document.getElementById('ven-seudin'); if(!el) return;
   el.style.display='none'; el.innerHTML='';
@@ -19535,7 +19554,20 @@ function VEN_seuDinPinta(){
      mensal nao significa nada ali, entao um segundo numero mensal mentiria junto. */
   if(!rd || rd.style.display!=='block') return;
   if(!VEN_cronoDados()) return;
-  var _cic=VEN_cicloMeses(); if(_cic!=null && _cic<0.5) return;
+  var _cic=VEN_cicloMeses();
+  if(_cic!=null && _cic<0.5){
+    /* 1.421.0 (VB 07/12: "era bom mostrar em algum canto que voce esta levando em consideracao as parcelas"; peca comprada 1+3x e vendida
+       a vista em 14 dias nao mostrava nada): ciclo curto com parcela de compra lancada mostra o FATO, sem taxa mensal e sem percentual
+       sobre o capital (alavanca nao e margem): quanto do seu dinheiro ficou preso, por quantos dias, e como a compra foi parcelada.
+       O toque abre a mesma folha (parcelas + SEU CAIXA). Sem parcela lancada segue calado, como antes. */
+    if(VEN_cronoCarregando) return;
+    var _c=VEN_cronoCurto(); if(!_c) return;
+    el.innerHTML='<span style="color:var(--mu);">SEU DINHEIRO</span> '
+      +(_c.pico>0?('<span>\u00b7 '+_c.pk+' POR '+_c.dias+'D</span>'):'<span>\u00b7 SEM CAPITAL SEU</span>')
+      +' <span style="color:var(--so);">\u00b7 COMPRA '+_c.rot+'</span>'
+      +' <span style="color:var(--so);font-size:12px;">\u203a</span>';
+    el.style.display='block'; return;
+  }
   if(VEN_cronoCarregando){
     el.innerHTML='<span style="color:var(--mu);">SEU DINHEIRO</span> <span style="color:var(--so);">\u00b7 CARREGANDO\u2026</span>';
     el.style.display='block'; return;
