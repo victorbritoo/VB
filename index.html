@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.422.0</title>
+<title>VB - v1.422.1</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -7545,7 +7545,11 @@ function VEN_renderParcelas(){
     wrap.appendChild(row);
     wrap.appendChild(obsRow);
     wrap.appendChild(trocaRow);
+    var trocaInfo=document.createElement('div'); trocaInfo.id='ven-troca-info-'+p.id;
+    trocaInfo.style.cssText='display:none;text-align:center;font-size:9px;letter-spacing:1px;font-weight:700;color:var(--mu);padding:3px 28px 0;';
+    wrap.appendChild(trocaInfo);
     lista.appendChild(wrap);
+    if(p.troca && (p.troca.sn||'').trim().length>=5 && !p.troca.mid) setTimeout(function(){ VEN_trocaSnBusca(p); }, 0);
   });
 
   // Mask valor
@@ -7581,7 +7585,8 @@ function VEN_renderParcelas(){
     el.addEventListener('input',function(){
       VB_upper(this);
       var p=VEN_parcelas.find(function(x){ return x.id===parseInt(el.dataset.pid); });
-      if(p && p.troca){ p.troca.sn=this.value; VEN_modoPersonalizado=true; }
+      if(p && p.troca){ p.troca.sn=this.value; VEN_modoPersonalizado=true;
+        clearTimeout(VEN_trocaSnTm[p.id]); VEN_trocaSnTm[p.id]=setTimeout(function(){ VEN_trocaSnBusca(p); }, 450); }
     });
   });
 
@@ -8195,10 +8200,15 @@ function VEN_confirmarOperacao(btn){
         var _spT=MER_splitMarca(modelo);
         var mrow={ descricao:(modelo||'RELÓGIO EM TROCA'), marca:(_spT.marca||null), modelo:((_spT.marca?_spT.modelo:modelo)||null), sn:((p.troca.sn||'').toUpperCase()||null), custo:(custo>0?custo:null), data_compra:dv, fornecedor:forn, pagamento:'TROCA', status:'estoque', venda_troca_id:vendaId };
         if(_divT && _divT.troca>0 && _divT.socioTroca>0.005 && custo>0){ var _vsP=Math.round(_divT.socioTroca*(custo/_divT.troca)*100)/100; if(_vsP>0 && _vsP<=custo){ mrow.socio=row.socio; mrow.valor_socio=_vsP; } }
+        VEN_trocaPrev(mrow.sn, null).then(function(_h){
+        if(_h && !_h.estoque && _h.m){ var _pm=_h.m;   /* 1.422.1: voltou -- a identidade e a da passagem anterior */
+          if(_pm.marca) mrow.marca=_pm.marca; if(_pm.modelo) mrow.modelo=_pm.modelo; if(_pm.ano) mrow.ano=_pm.ano; if(_pm.ref) mrow.ref=_pm.ref;
+          var _ds=VEN_trocaIdent(_pm); if(_ds) mrow.descricao=_ds+(mrow.sn?(' SN: '+mrow.sn):''); }
         sb.from('mercadorias').insert(mrow).select().then(function(rm){
           if(!rm.error && rm.data && rm.data[0]){ p.troca.mid=rm.data[0].id; try{ VB_log('ESTOQUE','criou',(modelo||'RELÓGIO EM TROCA'),'Entrada por troca · venda '+(vendaLabel||'')); }catch(e){} }
           else if(rm.error){ VB_toast('Troca não criou no estoque: '+(rm.error.message||rm.error.code||'erro')); console.log('troca insert error:', rm.error); }
           _i++; proximo();
+        });
         });
       }
     })();
@@ -19818,6 +19828,53 @@ function VEN_custoDetCarrega(cb){
 /* 1.422.0: divisao do socio numa venda com gasto adiantado pelo VB (ex) e, talvez, troca.
    parte = total do socio / (venda - gasto). Em dinheiro ele leva parte x (dinheiro - gasto); o resto do total dele mora no relogio da troca.
    Dinheiro menor que o gasto: ele nao leva dinheiro e o que faltou do gasto vira parte maior do VB no relogio (decisao do VB 07/12). */
+/* 1.422.1 (VB 07/12: "quando eu colocar um serial number na troca, ja procurar no banco e preencher o relogio, como se ele tivesse
+   voltado"): o SN da troca procura nas pecas. VENDIDA antes = volta: preenche o MODELO (se vazio) com a identidade da passagem
+   anterior e avisa JA PASSOU AQUI; ao salvar, a peca nova nasce com marca, modelo, ano e ref da anterior (o SN liga as passagens).
+   AINDA NO ESTOQUE = aviso vermelho (mesma regra do Estoque: SN em estoque e cadastro duplicado). Nada achado = nada muda. */
+var VEN_trocaSnTm={};   /* um relogio por parcela: digitar o SN de outra troca nao cancela a busca desta */
+function VEN_trocaPrev(sn, menosId){
+  return new Promise(function(ok){
+    sn=String(sn||'').trim().toUpperCase(); if(sn.length<5){ ok(null); return; }
+    try{
+      sb.from('mercadorias').select('id,descricao,marca,modelo,ano,ref,sn,status,data_compra,data_venda,custo').eq('sn', sn).limit(20).then(function(r){
+        var rs=((r&&r.data)||[]).filter(function(m){ return String(m.id)!==String(menosId||''); });
+        if(!rs.length){ ok(null); return; }
+        var est=rs.filter(function(m){ return (m.status||'estoque')==='estoque'; })[0];
+        if(est){ ok({estoque:true, m:est}); return; }
+        rs.sort(function(a,b){ return String(b.data_venda||b.data_compra||'').localeCompare(String(a.data_venda||a.data_compra||'')); });
+        ok({estoque:false, m:rs[0]});
+      }, function(){ ok(null); });
+    }catch(e){ ok(null); }
+  });
+}
+function VEN_trocaIdent(m){
+  var d=String(m.descricao||'').toUpperCase().replace(/\bSN[:.\s]*[A-Z0-9-]+/g,'').replace(/\s{2,}/g,' ').trim();
+  if(!d) d=[m.marca,m.modelo,m.ano].filter(Boolean).join(' ').toUpperCase();
+  return d;
+}
+function VEN_trocaSnBusca(p){
+  if(!p || !p.troca) return;
+  var sn=String(p.troca.sn||'').trim().toUpperCase();
+  var info=document.getElementById('ven-troca-info-'+p.id);
+  var limpa=function(){ if(info){ info.style.display='none'; info.textContent=''; } p.troca.prev=null; };
+  if(sn.length<5){ limpa(); return; }
+  VEN_trocaPrev(sn, p.troca.mid).then(function(h){
+    if(String(p.troca.sn||'').trim().toUpperCase()!==sn) return;   /* resposta velha */
+    if(!h){ limpa(); return; }
+    var m=h.m, dt=function(x){ return x?String(x).slice(0,10).split('-').reverse().join('/'):''; };
+    if(h.estoque){
+      p.troca.prev=null;
+      if(info){ info.style.color='var(--red)'; info.textContent='J\u00c1 EST\u00c1 NO ESTOQUE'+(m.data_compra?(' \u00b7 COMPRA '+dt(m.data_compra)):''); info.style.display='block'; }
+      return;
+    }
+    p.troca.prev=m;
+    var id=VEN_trocaIdent(m);
+    var inp=document.querySelector('[data-field="trocaModelo"][data-pid="'+p.id+'"]');
+    if(inp && !(inp.value||'').trim() && id){ inp.value=id; p.troca.modelo=id; }
+    if(info){ info.style.color='var(--mu)'; info.textContent='J\u00c1 PASSOU AQUI'+(m.data_venda?(' \u00b7 VENDIDO '+dt(m.data_venda)):'')+(Number(m.custo)>0?(' \u00b7 CUSTO '+VB_kFmt(Number(m.custo))):''); info.style.display='block'; }
+  });
+}
 function VEN_socioDivNum(vsTot, cash, troca, ex){
   vsTot=Number(vsTot)||0; cash=Number(cash)||0; troca=Number(troca)||0; ex=Math.max(0, Number(ex)||0);
   var tot=cash+troca; if(!(vsTot>0) || !(tot-ex>0)) return null;
