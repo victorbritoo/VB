@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.423.0</title>
+<title>VB - v1.423.1</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -5784,7 +5784,7 @@ function VB_darkToggle(){
   VB_darkApply(on);
 }
 try{ if(localStorage.getItem('vb_dark')==='1') VB_darkApply(true); }catch(e){}
-var VB_VER_DATA='07/12/2026'; /* 1.362.0: data da versao (o changelog saiu do HTML). Atualizar a cada versao, junto com o <title>. */
+var VB_VER_DATA='10/12/2026'; /* 1.362.0: data da versao (o changelog saiu do HTML). Atualizar a cada versao, junto com o <title>. */
 (function(){ /* badge deriva do <title> (versao) e de VB_VER_DATA (data; antes a 1a entrada do changelog).
    Precisa rodar DEPOIS do documento montado: este script vive no meio do body e o
    changelog so aparece milhares de linhas abaixo — rodando na hora, o seletor da data
@@ -15326,8 +15326,10 @@ function REN_ficha(k, exp){
     /* a data velha desce DENTRO da celula do vencimento: alargar a coluna so mudava
        a vitima do corte -- o STATUS ao lado passava a sair com reticencias */
     var _era=String(x.vencOrig||'').slice(8,10)+'/'+String(x.vencOrig||'').slice(5,7);
-    if(x.valorOrig!=null && Math.abs(x.valorOrig-x.valor)>0.005) _era+=' \u00b7 '+HIST_fmtMoeda(x.valorOrig);
-    _venc+='<div style="font-size:9px;letter-spacing:1px;color:var(--so);font-weight:600;margin-top:1px;">ERA '+_era+'</div>';
+    /* 1.423.1 (print do VB 10/12: "ERA 05/12 · R$ 5.5..." cortado): o valor antigo desce para a linha de baixo -- data e valor
+       na mesma linha nao cabem na coluna do VENCIMENTO (tela fechada e Duo). */
+    var _eraV=(x.valorOrig!=null && Math.abs(x.valorOrig-x.valor)>0.005)?HIST_fmtMoeda(x.valorOrig):'';
+    _venc+='<div class="ren-era-f" style="font-size:9px;letter-spacing:1px;color:var(--so);font-weight:600;margin-top:1px;line-height:1.25;">ERA '+_era+(_eraV?('<br>'+_eraV):'')+'</div>';
   }
   /* PARCELA subiu pra antes do STATUS: valor, quando vence e qual das quantas sao o mesmo
      assunto, e o estado fecha a linha. A coluna da parcela e a mais estreita porque '02 DE 10'
