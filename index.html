@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.424.0</title>
+<title>VB - v1.424.1</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -11372,11 +11372,11 @@ function LOG_abrir(){
           if(/º parcela|ª parcela/i.test(n)) n='Parcelas';
           if(nomes.indexOf(n)===-1) nomes.push(n);
         });
-        var linhas=segs.map(function(s){ return '<div style="margin-top:2px;">'+HIST_esc(s)+'</div>'; }).join('');
+        var linhas=segs.map(function(s){ return '<div style="margin-top:2px;">'+LOG_detHtml(s)+'</div>'; }).join('');
         detHtml='<div class="log-resumo" style="font-size:10px;color:var(--so);margin-top:1px;">Mexeu em: '+HIST_esc(nomes.join(', '))+' <span style="color:var(--mu);">· toque para ver</span></div>'
           +'<div class="log-full" style="display:none;font-size:10px;color:var(--mu);margin-top:2px;">'+linhas+'</div>';
       } else if(det){
-        detHtml='<div style="font-size:10px;color:var(--so);margin-top:1px;">'+HIST_esc(det)+'</div>';
+        detHtml='<div style="font-size:10px;color:var(--so);margin-top:1px;">'+LOG_detHtml(det)+'</div>';
       }
       html+='<div '+(temDiff?'onclick="LOG_toggle(this)" style="cursor:pointer;':'style="')+'background:var(--sf);border:0.5px solid var(--ln2);border-radius:12px;padding:8px 12px;margin-bottom:5px;">'
         +'<div style="display:flex;justify-content:space-between;gap:8px;">'
@@ -11389,6 +11389,12 @@ function LOG_abrir(){
     });
     l.innerHTML=html;
   });
+}
+/* 1.424.1 (VB 17/12: "nao quero FERNANDES, pode ser (F) negrito"): o que o Fernandes grava termina em (F); na tela o (F) sai em
+   negrito. Linhas antigas com "· FERNANDES" no fim aparecem como (F) tambem (o texto gravado nao muda). */
+function LOG_detHtml(s){
+  var t=String(s||'').replace(/\s*\u00b7\s*FERNANDES\s*$/,' \u00b7 (F)');
+  return HIST_esc(t).replace(/\(F\)/g,'<b style="color:var(--tx);font-weight:800;">(F)</b>');
 }
 function LOG_toggle(card){
   var res=card.querySelector('.log-resumo'), full=card.querySelector('.log-full');
