@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.424.1</title>
+<title>VB - v1.424.2</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -23194,6 +23194,9 @@ function CTR_finAbrirForm(idx){
   var _placa=vg.placa||CTR_finPlaca(desc);
   var _anoM=desc.match(/\b(19|20)\d{2}(\/(19|20)\d{2})?\b/), _ano=vg.ano||(_anoM?_anoM[0]:'');
   var _modelo=vg.modelo||desc.replace(_placa,'').replace(/\s{2,}/g,' ').trim(); /* o ano fica no modelo: o VB quer so marca, modelo, placa e renavam */
+  /* 1.424.2 (VB 17/12: "a primeira palavra do titulo e a marca"): sem marca gravada, a 1a palavra do titulo vira MARCA e sai do MODELO.
+     Siglas e marcas de 2 nomes que o VB usa: MB, LR, VW e LAND-ROVER, ALFA ROMEO etc. RANGE ROVER e modelo da LAND ROVER. */
+  if(!vg.marca && !vg.modelo){ try{ var _mm=CTR_marcaDoTitulo(_modelo); if(_mm.marca){ vg=Object.assign({}, vg, {marca:_mm.marca}); _modelo=_mm.modelo; } }catch(e){} }
   var IN='width:100%;box-sizing:border-box;padding:9px 8px;border:0.5px solid var(--ln3);border-radius:10px;background:var(--sf2);color:var(--tx);font-size:13px;margin-bottom:6px;font-family:-apple-system,sans-serif;text-align:center;text-transform:uppercase;';
   var SL='padding:9px 2px;border:0.5px solid var(--ln3);border-radius:10px;background:var(--sf2);color:var(--tx);font-size:12px;margin-bottom:6px;font-family:-apple-system,sans-serif;text-align:center;text-align-last:center;width:100%;box-sizing:border-box;';
   var LB='display:block;font-size:8px;letter-spacing:1px;color:var(--mu2);font-weight:600;text-align:center;padding-left:1px;margin-bottom:3px;';
@@ -23296,6 +23299,22 @@ function CTR_finPegaRep(i,k){
     if(CTR_finReps[k].falta.length){ inf.style.color='var(--red)'; inf.textContent='CADASTRO SEM '+CTR_finReps[k].falta.join(' E '); }
     else { inf.style.color='var(--mu)'; inf.textContent=(c.cpf||'')+' · '+(c.cidade||''); }
   }
+}
+function CTR_marcaDoTitulo(t){
+  var s=String(t||'').toUpperCase().replace(/\s{2,}/g,' ').trim(); if(!s) return {marca:'', modelo:s};
+  var SIG={'MB':'MERCEDES-BENZ','MERCEDES':'MERCEDES-BENZ','LR':'LAND ROVER','VW':'VOLKSWAGEN','GM':'CHEVROLET','CHEV':'CHEVROLET','BMW':'BMW'};
+  var DUAS=['LAND ROVER','MERCEDES BENZ','ALFA ROMEO','ASTON MARTIN','ROLLS ROYCE','RANGE ROVER'];
+  var w=s.split(' '), m='', resto='';
+  var d2=(w[0]+' '+(w[1]||'')).replace(/-/g,' ');
+  if(w.length>1 && DUAS.indexOf(d2)>-1){ m=d2; resto=w.slice(2).join(' '); }
+  else { m=w[0]; resto=w.slice(1).join(' '); }
+  m=m.replace(/-/g,' ');
+  if(m==='RANGE ROVER') return {marca:'LAND ROVER', modelo:s.replace(/^RANGE-ROVER/,'RANGE ROVER')};
+  if(SIG[m.replace(/ /g,'')]) m=SIG[m.replace(/ /g,'')];
+  if(m==='MERCEDES BENZ') m='MERCEDES-BENZ';
+  if(m==='ROLLS ROYCE') m='ROLLS-ROYCE';
+  if(!resto) return {marca:'', modelo:s};
+  return {marca:m, modelo:resto};
 }
 function CTR_finBusca2(el){
   var q=(el.value||'').trim().toUpperCase();
