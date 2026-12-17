@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.423.2</title>
+<title>VB - v1.424.0</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -4710,6 +4710,13 @@ function HIST_pagSubStyle(){
   var off='padding:8px 0;border:0.5px solid var(--ln);border-radius:10px;background:var(--sf);color:var(--mu);font-size:10px;letter-spacing:1px;font-weight:600;cursor:pointer;font-family:-apple-system,sans-serif;';
   if(bA&&bE){ bA.style.cssText=(HIST_pagSub==='abe')?on:off; bE.style.cssText=(HIST_pagSub==='enc')?on:off; }
 }
+/* 1.424.0: ENCERROU/REABRIU PAGAMENTO saia em branco -- leva o total e o que ja foi pago */
+function VB_pagLogTot(r){
+  try{ var t=Number(r.valor_total)||0, ls=r.pagamentos||[]; if(typeof ls==='string') ls=JSON.parse(ls);
+    var pg=0; (ls||[]).forEach(function(l){ pg+=REN_num(l&&(l.valor!=null?l.valor:l.v))||0; });
+    var out=[]; if(t>0) out.push('Total: '+HIST_fmtMoeda(t)); if(pg>0) out.push('Pago: '+HIST_fmtMoeda(Math.round(pg*100)/100)); if(t>0) out.push('Saldo: '+HIST_fmtMoeda(Math.round((t-pg)*100)/100));
+    return out.join(' \u00b7 '); }catch(e){ return ''; }
+}
 function HIST_setPagSub(s){ HIST_pagSub=s; HIST_pagSubStyle(); HIST_fetch(HIST_searchTerm||''); }
 function HIST_pagEncerrado(r){ return !!(r && r.encerrado_em); }
 function HIST_clickEncerra(el, event){
@@ -4721,7 +4728,7 @@ function HIST_clickEncerra(el, event){
   sb.from('pagamentos').update({encerrado_em:quando}).eq('id',r.id).then(function(res){
     if(res.error){ VB_erro(res.error, fecha?'N\u00e3o consegui encerrar.':'N\u00e3o consegui reabrir.'); return; }
     VB_toast(fecha?'Encerrado.':'Reaberto.');
-    try{ VB_log('PAGAMENTO', fecha?'encerrou':'reabriu', r.nome||'Pagamento', ''); }catch(e){}
+    try{ VB_log('PAGAMENTO', fecha?'encerrou':'reabriu', r.nome||'Pagamento', VB_pagLogTot(r)); }catch(e){}
     HIST_reload('pag');
   }).catch(function(){ VB_toast('Sem conex\u00e3o \u2014 nada gravado.'); });
 }
@@ -14301,7 +14308,7 @@ function REN_notaBxSalvar(k){
   var nt=((document.getElementById('rennb-txt')||{}).value||'').trim().toUpperCase();
   sb.from('parcela_baixas').update({nota:(nt||null)}).eq('id', b.id).then(function(res){
     if(res.error){ VB_erro(res.error.message); return; }
-    try{ VB_log('RECEB\u00cdVEIS','nota do recebimento', x.cliente, nt||'(limpa)'); }catch(e){}
+    try{ VB_log('RECEB\u00cdVEIS','nota do recebimento', x.cliente, REN_rotVenc(x)+' \u00b7 '+(nt||'(limpa)')); }catch(e){}
     VB_toast('Nota salva.');
     document.getElementById('ren-nota-ov').style.display='none';
     REN_fichaVoltar=k; REN_abrir();
@@ -14398,6 +14405,8 @@ function REN_proFechar(){
 }
 /* 1.423.2 (VB 17/12): no log de RECEBIVEIS, pagamento / baixa / desfez baixa / apagou pagamento levam o vencimento da parcela
    logo depois do nome da operacao -- "WET H6 HEV · #OUT/26 · VENC 15/12/2026 · R$ 13.800,00 · 16/12/2026". O Fernandes grava igual. */
+/* 1.424.0 (VB 17/12: "log mais completo sem ficar grande"): o socio da operacao, para os logs de repasse */
+function REN_socioLog(x){ try{ var oi=REN_cache&&REN_cache.opInfo&&REN_cache.opInfo[x.tab+'|'+x.opId]; return (oi&&oi.socio)?String(oi.socio).toUpperCase():''; }catch(e){ return ''; } }
 function REN_rotVenc(x){ if(!x) return ''; return (x.rot||'')+(x.venc?(' \u00b7 VENC '+HIST_fmtData(x.venc)):''); }
 function REN_proCalc(sugerir){
   var x=REN_cache&&REN_cache.map[REN_proK]; if(!x) return;
@@ -14464,13 +14473,14 @@ function REN_proSalvar(){
     if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(_fr).then(function(){},function(){}); _frOk=true; } }catch(e){}
   /* o banco guarda o TOTAL da parcela: o que ja entrou mais o que ficou pra frente */
   var total=Math.round((REN_pagoTot(x)+Number(saldo))*100)/100;
+  var _faltaAntes=null; try{ _faltaAntes=REN_falta(x); }catch(e){}
   /* o mes do acordo decide em qual Fechamento o juro entra: com o now() do banco, um acordo
      fechado depois das 21h no ultimo dia do mes caia no mes seguinte */
   var reg={op_tab:x.tab, op_id:String(x.opId), parcela_idx:x.idx, venc_novo:d, valor_novo:total, nota:(nt||null)};
   if(!((REN_cache.pro||{})[REN_key(x)])) reg.created_at=VB_carimbo(); /* so na criacao: editar o acordo nao apaga quando ele nasceu */
   sb.from('parcela_prorroga').upsert(reg, {onConflict:'op_tab,op_id,parcela_idx'}).then(function(res){
     if(res && res.error){ VB_erro(res.error.message, 'N\u00e3o salvou a prorroga\u00e7\u00e3o.'); return; }
-    try{ VB_log('RECEB\u00cdVEIS','prorrogou', x.cliente, x.rot+' \u00b7 '+HIST_fmtData(x.venc)+' \u2192 '+HIST_fmtData(d)+' \u00b7 '+HIST_fmtMoeda(saldo)); }catch(e){}
+    try{ VB_log('RECEB\u00cdVEIS','prorrogou', x.cliente, x.rot+' \u00b7 VENC '+HIST_fmtData(x.venc)+' \u2192 '+HIST_fmtData(d)+' \u00b7 '+(_faltaAntes!=null&&Math.abs(_faltaAntes-saldo)>0.005?(HIST_fmtMoeda(_faltaAntes)+' \u2192 '):'')+HIST_fmtMoeda(saldo)+(nt?(' \u00b7 '+nt):'')); }catch(e){}
     REN_proOrig=REN_proEstado();
     var o=document.getElementById('ren-pro-ov'); if(o) o.style.display='none';
     VB_travaFundo(false); VB_toast(_frOk?'Prorrogada \u2014 frase copiada.':'Prorrogada.');
@@ -14487,7 +14497,7 @@ function REN_proDesfazer(btn){
   }
   sb.from('parcela_prorroga').delete().match({op_tab:x.tab, op_id:String(x.opId), parcela_idx:x.idx}).then(function(res){
     if(res && res.error){ VB_erro(res.error.message, 'N\u00e3o desfez.'); return; }
-    try{ VB_log('RECEB\u00cdVEIS','desfez prorroga\u00e7\u00e3o', x.cliente, x.rot); }catch(e){}
+    try{ VB_log('RECEB\u00cdVEIS','desfez prorroga\u00e7\u00e3o', x.cliente, x.rot+(x.vencOrig?(' \u00b7 VOLTA A VENC '+HIST_fmtData(x.vencOrig)):'')+(x.valorOrig!=null?(' \u00b7 '+HIST_fmtMoeda(x.valorOrig)):'')); }catch(e){}
     REN_proOrig=REN_proEstado();
     var o=document.getElementById('ren-pro-ov'); if(o) o.style.display='none';
     VB_travaFundo(false); VB_toast('Prorroga\u00e7\u00e3o desfeita.');
@@ -14509,7 +14519,7 @@ function REN_notaSalvar(k){
   var alvo={op_tab:x.tab, op_id:String(x.opId), parcela_idx:x.idx};
   var fim=function(res){
     if(res && res.error){ VB_erro(res.error.message, 'N\u00e3o salvou a nota.'); return; }
-    try{ VB_log('RECEB\u00cdVEIS', t?'nota na parcela':'apagou nota', x.cliente, x.rot+(t?(' \u00b7 '+t):'')); }catch(e){}
+    try{ VB_log('RECEB\u00cdVEIS', t?'nota na parcela':'apagou nota', x.cliente, REN_rotVenc(x)+(t?(' \u00b7 '+t):'')); }catch(e){}
     var o=document.getElementById('ren-nota-ov'); if(o) o.style.display='none';
     VB_toast(t?'Nota salva.':'Nota apagada.');
     REN_fichaVoltar=k; REN_abrir();
@@ -15732,7 +15742,8 @@ function REN_salvaRec(k){
   var rem=(d===String(b.recebido_em||'').slice(0,10)) ? b.recebido_em : (d+'T12:00:00.000Z');
   sb.from('parcela_baixas').update({valor_recebido:v, recebido_em:rem, nota:(nt||null)}).eq('id', b.id).then(function(res){
     if(res.error){ VB_erro(res.error.message); return; }
-    try{ VB_log('RECEB\u00cdVEIS','editou recebimento', x.cliente, HIST_fmtMoeda(v)+' \u00b7 '+d.split('-').reverse().join('/')+(nt?(' \u00b7 '+nt):'')); }catch(e){}
+    try{ VB_log('RECEB\u00cdVEIS','editou recebimento', x.cliente, (function(){ var o=REN_recOrig||{}, ov=Number(o.v)||0, od=REN_brToISO(o.d||'')||String(b.recebido_em||'').slice(0,10), f=function(s){ return String(s||'').slice(0,10).split('-').reverse().join('/'); };
+      return REN_rotVenc(x)+' \u00b7 '+((Math.abs(ov-v)>0.004&&ov>0)?(HIST_fmtMoeda(ov)+' \u2192 '):'')+HIST_fmtMoeda(v)+' \u00b7 '+((od&&od!==d)?(f(od)+' \u2192 '):'')+f(d)+(nt?(' \u00b7 '+nt):''); })()); }catch(e){}
     VB_toast('Recebimento atualizado.');
     var bo=document.getElementById('ren-baixa-ov'); if(bo) bo.style.display='none';
     REN_fichaVoltar=k; REN_abrir();
@@ -16058,7 +16069,8 @@ function REN_prevSalvar(){
     if(!linhas.length){ VB_toast('Combinado limpo.'); document.getElementById('ren-prev-ov').style.display='none'; REN_fichaVoltar=c.voltar; REN_abrir(); return; }
     sb.from('repasse_previsto').insert(linhas).then(function(r2){
       if(r2.error){ VB_erro(r2.error.message,'Não consegui salvar.'); return; }
-      try{ VB_log('RECEB\u00cdVEIS','combinou repasse', '', linhas.length+' parcelas'); }catch(e){}
+      try{ VB_log('RECEB\u00cdVEIS','combinou repasse', ((c.ps&&c.ps[0]&&c.ps[0].cliente)||''), (function(){ var i0=c.ps&&c.ps[0], s=linhas.reduce(function(a,l){ return a+(Number(l.valor)||0); },0), so=i0?REN_socioLog(i0):'';
+      return ((i0&&i0.rot)||'')+(so?(' \u00b7 '+so):'')+' \u00b7 '+linhas.length+' parcela'+(linhas.length>1?'s':'')+' \u00b7 '+HIST_fmtMoeda(Math.round(s*100)/100); })()); }catch(e){}
       VB_toast('Repasse combinado.');
       document.getElementById('ren-prev-ov').style.display='none';
       REN_fichaVoltar=c.voltar; REN_abrir();
@@ -16117,7 +16129,7 @@ function REN_adiSalvar(k){
   var row={op_tab:x.tab, op_id:String(x.opId), parcela_idx:x.idx, valor:Math.round(v*100)/100, data:d, nota:(nt||null)};
   sb.from('repasse_adiantado').upsert(row, {onConflict:'op_tab,op_id,parcela_idx'}).then(function(res){
     if(res.error){ VB_erro(res.error.message,'N\u00e3o consegui salvar.'); return; }
-    try{ VB_log('RECEB\u00cdVEIS','repasse adiantado', x.cliente, x.rot+' \u00b7 '+HIST_fmtMoeda(row.valor)+' \u00b7 '+d.split('-').reverse().join('/')+(nt?(' \u00b7 '+nt):'')); }catch(e){}
+    try{ VB_log('RECEB\u00cdVEIS','repasse adiantado', x.cliente, REN_rotVenc(x)+(REN_socioLog(x)?(' \u00b7 '+REN_socioLog(x)):'')+' \u00b7 '+HIST_fmtMoeda(row.valor)+' \u00b7 '+d.split('-').reverse().join('/')+(nt?(' \u00b7 '+nt):'')); }catch(e){}
     VB_toast('Repasse adiantado registrado.');
     var bo=document.getElementById('ren-baixa-ov'); if(bo) bo.style.display='none';
     REN_abrir();
@@ -16134,7 +16146,7 @@ function REN_adiDesfaz(btn, k){
   }
   sb.from('repasse_adiantado').delete().match({op_tab:ad.op_tab, op_id:ad.op_id, parcela_idx:ad.parcela_idx}).then(function(res){
     if(res.error){ VB_erro(res.error.message); return; }
-    try{ VB_log('RECEB\u00cdVEIS','desfez repasse adiantado', x.cliente, x.rot+' \u00b7 '+HIST_fmtMoeda(Number(ad.valor)||0)); }catch(e){}
+    try{ VB_log('RECEB\u00cdVEIS','desfez repasse adiantado', x.cliente, REN_rotVenc(x)+(REN_socioLog(x)?(' \u00b7 '+REN_socioLog(x)):'')+' \u00b7 '+HIST_fmtMoeda(Number(ad.valor)||0)); }catch(e){}
     VB_toast('Repasse desfeito.');
     var bo=document.getElementById('ren-baixa-ov'); if(bo) bo.style.display='none';
     REN_abrir();
@@ -16201,7 +16213,7 @@ function REN_salvaRepasse(k){
   if(!(Number(b.repasse_valor)>0) && _dev>0) _upd.repasse_valor=_dev;
   sb.from('parcela_baixas').update(_upd).eq('id', b.id).then(function(res){
     if(res.error){ VB_erro(res.error.message); return; }
-    try{ VB_log('RECEB\u00cdVEIS','repasse ao s\u00f3cio', x.cliente, HIST_fmtMoeda(v)+' \u00b7 '+d.split('-').reverse().join('/')+(_quita?'':(' \u00b7 PARCIAL, RESTA '+HIST_fmtMoeda(_dev-_novo)))+(nt?(' \u00b7 '+nt):'')); }catch(e){}
+    try{ VB_log('RECEB\u00cdVEIS','repasse ao s\u00f3cio', x.cliente, REN_rotVenc(x)+(REN_socioLog(x)?(' \u00b7 '+REN_socioLog(x)):'')+' \u00b7 '+HIST_fmtMoeda(v)+' \u00b7 '+d.split('-').reverse().join('/')+(_quita?'':(' \u00b7 PARCIAL, RESTA '+HIST_fmtMoeda(_dev-_novo)))+(nt?(' \u00b7 '+nt):'')); }catch(e){}
     VB_toast(_quita?'Repasse registrado.':('Parcial. Faltam '+HIST_fmtMoeda(Math.round((_dev-_novo)*100)/100)+'.'));
     var bo=document.getElementById('ren-baixa-ov'); if(bo) bo.style.display='none';
     REN_abrir();   /* volta pra lista, nao pro card da parcela */
@@ -16315,9 +16327,10 @@ function REN_apagaPag(el, pagId, k){
       setTimeout(function(){ try{ if(el&&el.dataset.armed==='1'){ el.dataset.armed=''; VB_desarma(el); } }catch(e){} },2500); }
     return;
   }
+  var _pgA=null; try{ _pgA=(REN_pagsDe(x)||[]).filter(function(p){ return String(p.id)===String(pagId); })[0]||null; }catch(e){}
   sb.from('parcela_pagamentos').delete().eq('id', pagId).then(function(r1){
     if(r1.error){ VB_erro(r1.error.message,'N\u00e3o apagou. Tente de novo.'); return; }
-    try{ VB_log('RECEB\u00cdVEIS','apagou pagamento', x.cliente, REN_rotVenc(x)); }catch(e){}
+    try{ VB_log('RECEB\u00cdVEIS','apagou pagamento', x.cliente, REN_rotVenc(x)+(_pgA?(' \u00b7 '+HIST_fmtMoeda(Number(_pgA.valor)||0)+(_pgA.data?(' \u00b7 '+String(_pgA.data).slice(0,10).split('-').reverse().join('/')):'')+(_pgA.nota?(' \u00b7 '+_pgA.nota):'')):'')); }catch(e){}
     if(!b){ VB_toast('Pagamento apagado.'); REN_fichaVoltar=k; REN_abrir(); return; }
     sb.from('parcela_baixas').delete().eq('id', b.id).then(function(r2){
       if(r2.error){ VB_erro(r2.error.message,'Apagou o pagamento, mas a baixa ficou.'); return; }
@@ -25819,7 +25832,7 @@ function MESA_pagEncerra(){
   sb.from('pagamentos').update({encerrado_em:quando}).eq('id',r.id).then(function(res){
     if(res.error){ VB_erro(res.error, fecha?'Não consegui encerrar.':'Não consegui reabrir.'); return; }
     VB_toast(fecha?'Encerrado.':'Reaberto.');
-    try{ VB_log('PAGAMENTO', fecha?'encerrou':'reabriu', r.nome||'Pagamento', ''); }catch(e){}
+    try{ VB_log('PAGAMENTO', fecha?'encerrou':'reabriu', r.nome||'Pagamento', VB_pagLogTot(r)); }catch(e){}
     r.encerrado_em=quando;
     if(fecha) MESA_pagUlt=(MESA_pagUlt||[]).filter(function(x){ return x.id!==r.id; });
     MESA_pagCarrega(true); MESA_pagPinta(true);
