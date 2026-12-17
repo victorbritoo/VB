@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.424.4</title>
+<title>VB - v1.424.5</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -21615,7 +21615,13 @@ function CTR_paginas(doc){
         var j=i+1; while(j<doc.paras.length && !_txtP(doc.paras[j])) j++;
         var t=_txtP(doc.paras[j]);
         if(/^Nome\s*:/i.test(t)){ nt++; L.push({nome:'TESTEMUNHA '+nt, papel:'', tes:1}); }
-        else if(t){ L.push({nome:t.toUpperCase(), papel:(L.filter(function(a){return !a.tes;}).length?'DEVEDOR':'CREDOR')}); }
+        else if(t){
+          /* 1.424.5: papel escrito logo abaixo do nome (DEVEDORA · p.p. ..., DEVEDOR SOLIDARIO) manda; sem ele, o padrao */
+          var k=j+1; while(k<doc.paras.length && !_txtP(doc.paras[k]) && !ehLinhaAss(doc.paras[k])) k++;
+          var tp=(k<doc.paras.length && !ehLinhaAss(doc.paras[k]))?_txtP(doc.paras[k]):'';
+          var pap=/^(CREDOR|DEVEDOR|DEVEDORA)\b/.test(tp)?tp:(L.filter(function(a){return !a.tes;}).length?'DEVEDOR':'CREDOR');
+          L.push({nome:t.toUpperCase(), papel:pap});
+        }
       }
       return L;
     }
@@ -21654,7 +21660,7 @@ function CTR_paginas(doc){
           var ny=top+CX_H+26;
           ctx.fillStyle='#111'; ctx.textAlign='center';
           _linhasNome(a.nome,bw-10).forEach(function(s,li){ ctx.font='bold 19px Helvetica, Arial, sans-serif'; ctx.fillText(s, x+bw/2, ny+li*CX_LH); });
-          if(a.papel){ ctx.font='17px Helvetica, Arial, sans-serif'; ctx.fillStyle='#666'; ctx.fillText(a.papel, x+bw/2, ny+nl*CX_LH); }
+          if(a.papel){ var _fs=17; ctx.font=_fs+'px Helvetica, Arial, sans-serif'; while(_fs>11 && ctx.measureText(a.papel).width>bw-14){ _fs--; ctx.font=_fs+'px Helvetica, Arial, sans-serif'; } ctx.fillStyle='#666'; ctx.fillText(a.papel, x+bw/2, ny+nl*CX_LH); }
           ctx.fillStyle='#111'; ctx.textAlign='left';
         });
         y+=CX_H+12+nl*CX_LH+(r.some(function(a){return a.papel;})?22:0)+CX_ESP;
@@ -23006,6 +23012,9 @@ function CTR_finCorpo(o){
       sp.push(['bu', d.nome]);
       sp.push(['', ', pessoa jurídica de direito privado inscrita no CNPJ sob o Nº '+d.cpf+', estabelecida '+d.end+', representada por '+(d.reps.length>1?'seus sócio-administradores ':'seu sócio-administrador ')]);
       d.reps.forEach(function(rp,j){ if(j>0) sp.push(['', ', e ']); pf(rp); });
+      /* 1.424.5 (VB 17/12 "faz", para todas as empresas): o socio que representa tambem responde por si, como devedor
+         solidario -- mesma regra da NP (representantes sempre avalizam). Assina duas vezes: pela empresa e por si. */
+      sp.push(['', ', '+(d.reps.length>1?'os quais também comparecem, por si, na qualidade de devedores solidários':'o qual também comparece, por si, na qualidade de devedor solidário')]);
       return;
     }
     pf(d);
@@ -23050,9 +23059,15 @@ function CTR_finCorpo(o){
      duas testemunhas lado a lado. Com dois devedores o bloco passava de meia folha e, como ele
      nao pode quebrar (CTR_xmlAssinaturaJunta), descia inteiro e deixava a pagina anterior vazia. */
   x+=P([['','Fortaleza/CE, {{DATA_EXTENSO}}.']],{c:1})+V(1)+V(1);
-  function ass(nome){ return P([['','___________________________________________________________']],{c:1})+P([['b',nome]],{c:1})+V(1)+V(1); }
-  x+=ass(CR.nome);
-  o.devs.forEach(function(d){ if(d.pj) d.reps.forEach(function(rp){ x+=ass(rp.nome); }); else x+=ass(d.nome); });
+  /* 1.424.5: abaixo do nome, o papel de quem assina (o PDF le esta linha; sem ela, cai no padrao CREDOR/DEVEDOR) */
+  function ass(nome, papel){ return P([['','___________________________________________________________']],{c:1})+P([['b',nome]],{c:1})+(papel?P([['',papel]],{c:1}):'')+V(1)+V(1); }
+  x+=ass(CR.nome, 'CREDOR');
+  o.devs.forEach(function(d){
+    if(d.pj){
+      x+=ass(d.nome, 'DEVEDORA \u00b7 p.p. '+d.reps.map(function(rp){ return rp.nome; }).join(' e '));
+      d.reps.forEach(function(rp){ x+=ass(rp.nome, 'DEVEDOR SOLID\u00c1RIO'); });
+    } else x+=ass(d.nome, 'DEVEDOR');
+  });
   x+=P([['b','Testemunhas:']],{c:1})+V(1)+V(1);
   function cel(){ return '<w:tc><w:tcPr><w:tcW w:w="2500" w:type="pct"/></w:tcPr>'+P([['','______________________________']],{c:1})+P([['','Nome:']],{c:1})+P([['','CPF:']],{c:1})+P([['','RG:']],{c:1})+'</w:tc>'; }
   x+='<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:jc w:val="center"/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="4819"/><w:gridCol w:w="4819"/></w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>'+cel()+cel()+'</w:tr></w:tbl>'+V(1);
