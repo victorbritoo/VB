@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.424.3</title>
+<title>VB - v1.424.4</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -21298,6 +21298,9 @@ function CLI_fichaRender(){
     +(_ocultaEnd?'<div id="clif-resto" style="display:none;">':'')
     +'<div style="display:grid;grid-template-columns:2fr 66px 1.2fr;gap:6px;margin-top:6px;">'+campo('end1','ENDEREÇO')+campo('numero','Nº')+campo('end2','COMPLEMENTO')+'</div>'
     +'<div style="display:grid;grid-template-columns:1.3fr 1.3fr 56px;gap:6px;margin-top:6px;">'+campo('bairro','BAIRRO')+campo('cidade','CIDADE')+campo('uf','UF')+'</div>'
+    /* 1.424.3: empresa mostra os REPRESENTANTES do cadastro (quem assina por ela) */
+    +((c && String(c.cpf||'').replace(/\D/g,'').length===14 && Array.isArray(c.representantes) && c.representantes.length)?('<div style="text-align:center;margin-top:8px;"><div style="font-size:9px;letter-spacing:2px;color:var(--mu2);font-weight:500;">REPRESENTANTE'+(c.representantes.length>1?'S':'')+'</div>'
+      +c.representantes.map(function(p){ return '<div style="font-size:12px;font-weight:600;color:var(--tx);margin-top:2px;">'+HIST_esc(String(p.nome||'').toUpperCase())+(p.cpf?('<span style="font-size:10px;color:var(--so);font-weight:500;"> \u00b7 '+HIST_esc(p.cpf)+'</span>'):'')+'</div>'; }).join('')+'</div>'):'')
     +(_ocultaEnd?'</div><div id="clif-semcep" onclick="CLI_fichaReveal()" style="text-align:center;font-size:9px;letter-spacing:1.5px;color:var(--mu);font-weight:600;cursor:pointer;padding:6px 0 2px;">ENDEREÇO SEM CEP</div>':'')
     +(CLI_fichaEdit?('<div style="display:grid;grid-template-columns:1fr;gap:6px;margin-top:6px;">'+campo('nacionalidade','NACIONALIDADE',1)+'</div>'):'');
   ov.innerHTML='<div style="width:100%;max-width:var(--fmw,460px);max-height:var(--fmh,88vh);overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--sf);border-radius:var(--frd,18px 18px 0 0);padding:var(--fpt,16px) 16px calc(16px + env(safe-area-inset-bottom,0px));font-family:-apple-system,sans-serif;">'
@@ -23275,6 +23278,17 @@ function CTR_finPJ(){
   if(b) b.style.display=pj?'none':'block';
   /* 1.424.3 (print do VB 17/12: devedor HALS MOTORS escolhido na lista, socio posto no 2o DEVEDOR e o app pedindo "escolha o
      representante"): com empresa, o 2o devedor ja escolhido vira o REPRESENTANTE 1 (e quem assina pela empresa). */
+  /* 1.424.3: a empresa ja tem os representantes no cadastro (gravados pela NP ou por um contrato) -- vem preenchidos */
+  try{
+    var _vazio=function(k){ return !CTR_finReps[k] && !((document.getElementById('ctrr'+k+'-nome')||{}).value||'').trim(); };
+    if(pj && a && CTR_cliSel && Array.isArray(CTR_cliSel.representantes) && _vazio(1) && _vazio(2)){
+      var _k=1;
+      CTR_cliSel.representantes.forEach(function(rp){ if(_k>2 || !rp) return; var _d=String(rp.cpf||'').replace(/\D/g,'');
+        var _i=CTR_clientes.findIndex(function(c){ return _d && String(c.cpf||'').replace(/\D/g,'')===_d; });
+        if(_i>-1){ CTR_finPegaRep(_i, _k); _k++; } });
+      if(_k>1 && CTR_finDev2){ CTR_finDev2=null; var _x2=document.getElementById('ctr2-nome'); if(_x2) _x2.value=''; var _y2=document.getElementById('ctr2-info'); if(_y2) _y2.textContent=''; }
+    }
+  }catch(e){}
   try{
     if(pj && a && CTR_finDev2 && !CTR_finReps[1] && !((document.getElementById('ctrr1-nome')||{}).value||'').trim()){
       var _d=String(CTR_finDev2.cpf||'').replace(/\D/g,'');
@@ -23446,6 +23460,11 @@ function CTR_finGerar(ov){
     /* veiculo e 2o devedor ficam no financiamento: gerar de novo nao pede para redigitar */
     var _vg={marca:veic.marca, modelo:veic.modelo, placa:veic.placa, chassi:veic.chassi, renavam:veic.renavam, cor:veic.cor, ano:veic.ano, dev2_id:(devs[1]?devs[1].id:null), rep_ids:(devs[0].pj?devs[0].reps.map(function(x){ return x.id; }):null), credor:_credK};
     sb.from('financiamentos_hist').update({veiculo:_vg}).eq('id', r.id).then(function(rs){ if(!rs.error) r.veiculo=_vg; });
+    /* 1.424.3: os representantes usados ficam no cadastro da empresa (o proximo contrato e a NP ja vem com eles) */
+    try{ if(devs[0].pj && devs[0].reps.length && CTR_cliSel && CTR_cliSel.id!=null){
+      var _rpS=devs[0].reps.map(function(p){ var _c=CTR_clientes.find(function(x){ return String(x.id)===String(p.id); }); return {nome:p.nome, cpf:p.cpf, ec:String((_c&&_c.estado_civil)||'').toUpperCase()}; });
+      sb.from('clientes').update({representantes:_rpS}).eq('id', CTR_cliSel.id).then(function(rr){ if(!rr.error) CTR_cliSel.representantes=_rpS; });
+    } }catch(e){}
     VB_log('FINANCIAMENTO','gerou contrato', r.descricao||nome, devs.map(function(d){ return d.nome; }).join(' e ')+' · '+CTR_fmtV(total));
     /* devedor 1: o cadastro acompanha o que foi corrigido na folha, como no contrato de venda */
     try{
