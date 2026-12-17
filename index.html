@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.424.2</title>
+<title>VB - v1.424.3</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -23273,6 +23273,15 @@ function CTR_finPJ(){
   var pj=CTR_finEhPJ(), a=document.getElementById('ctr-rep-box'), b=document.getElementById('ctr2-box');
   if(a) a.style.display=pj?'block':'none';
   if(b) b.style.display=pj?'none':'block';
+  /* 1.424.3 (print do VB 17/12: devedor HALS MOTORS escolhido na lista, socio posto no 2o DEVEDOR e o app pedindo "escolha o
+     representante"): com empresa, o 2o devedor ja escolhido vira o REPRESENTANTE 1 (e quem assina pela empresa). */
+  try{
+    if(pj && a && CTR_finDev2 && !CTR_finReps[1] && !((document.getElementById('ctrr1-nome')||{}).value||'').trim()){
+      var _d=String(CTR_finDev2.cpf||'').replace(/\D/g,'');
+      var _i=CTR_clientes.findIndex(function(c){ return String(c.cpf||'').replace(/\D/g,'')===_d; });
+      if(_i>-1 && _d.length===11){ CTR_finPegaRep(_i, 1); CTR_finDev2=null; var _n2=document.getElementById('ctr2-nome'); if(_n2) _n2.value=''; var _f2=document.getElementById('ctr2-info'); if(_f2) _f2.textContent=''; }
+    }
+  }catch(e){}
 }
 function CTR_finBuscaRep(el,k){
   var q=(el.value||'').trim().toUpperCase();
@@ -23715,6 +23724,8 @@ function CTR_pegaCli(i){
   set('ctr-docnum',c.doc_num); set('ctr-cep',c.cep);
   set('ctr-end1',d.e1); set('ctr-numero',d.num); set('ctr-end2',d.e2); set('ctr-bairro',d.bai);
   set('ctr-cidade',c.cidade); set('ctr-uf',c.uf);
+  /* 1.424.3: escolher o devedor na lista nao disparava a troca 2o DEVEDOR -> REPRESENTANTES (so digitar o CNPJ disparava) */
+  try{ if(document.getElementById('ctr-rep-box')) CTR_finPJ(); }catch(e){}
 }
 function CTR_gerar(ov){
   var r=CTR_rowAtual; if(!r) return;
