@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.424.7</title>
+<title>VB - v1.424.8</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -25003,7 +25003,7 @@ function VB_vpTeclado(){ var v=window.visualViewport; return !!(v && v.height>0 
 function VB_vpJa(g){
   try{
     if(!(window.navigator && navigator.standalone)) return;
-    if(innerWidth<860 || innerWidth>875) return;
+    if(!VB_ehDuo()) return;
     if(innerHeight>=640){ VB_vpJaN=0; return; }
     if(VB_vpTeclado()) return;
     /* 1.373.0: prints de 20/11 22:35-22:36 -- ULT TAM 587>669 e C de 1 para 9 em um minuto. A cura na hora funciona, mas nao tinha teto:
@@ -25035,7 +25035,7 @@ function VB_vpCura(g){
 function VB_vpFix(g){
   try{
     if(!(window.navigator && navigator.standalone)) return;
-    if(innerWidth<860 || innerWidth>875) return;
+    if(!VB_ehDuo()) return;
     if(innerHeight>=640){ VB_vpTent=0; VB_vpJaN=0; return; }
     /* 1.355.2: teclado aberto tambem encolhe a altura -- nao e tela descida; mexer no viewport enquanto digita fazia a tela descer */
     /* 1.355.4: teclado = a area visivel bem menor que a tela do app. A 1.355.2 olhava o campo focado,
@@ -25075,7 +25075,7 @@ function VB_vpTroca(g, longa){
      a altura ainda esta certa, o iPhone encolhe logo depois e a primeira cura nao pega; so a ronda de 3 s resolvia. Agora, na volta,
      a cura tenta de novo aos 0,4 / 0,9 / 1,5 / 2,2 s, so enquanto a altura estiver baixa (para na primeira que devolver). */
   var volta=function(troca){ try{
-    if(!(window.navigator && navigator.standalone)) return; if(innerWidth<860 || innerWidth>875) return; if(innerHeight>=640) return;
+    if(!(window.navigator && navigator.standalone)) return; if(!VB_ehDuo()) return; if(innerHeight>=640) return;
     if(VB_vpTeclado()) return; if(Date.now()-VB_vpCuraT<200) return;
     var ae=document.activeElement; if(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName||'')) return;
     if(troca){ VB_vpTroca('VOLTA-T'); return; }
@@ -25090,7 +25090,7 @@ function VB_vpTroca(g, longa){
     VB_vpTent=0; VB_vpJaN=2; VB_vpVoltaT=Date.now(); var n=0; clearInterval(VB_vpVoltaI);
     var tk=function(){ try{
       var dt=Date.now()-VB_vpVoltaT;
-      if(dt>12000 || !(window.navigator && navigator.standalone) || innerWidth<860 || innerWidth>875){ clearInterval(VB_vpVoltaI); return; }
+      if(dt>12000 || !(window.navigator && navigator.standalone) || !VB_ehDuo()){ clearInterval(VB_vpVoltaI); return; }
       if(innerHeight>=640){ if(dt>1500) clearInterval(VB_vpVoltaI); return; }   /* a descida pode chegar um pouco depois da volta */
       if(VB_vpTeclado()) return; var ae=document.activeElement; if(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName||'')) return;
       n++; VB_vpTroca('VOLTA-T'+n+' '+(dt/1000).toFixed(1)+'S', n%2===0);
@@ -26207,13 +26207,21 @@ function MESA_tick(){
 }
 /* app do atalho (standalone) no Duo aberto recebe 867 pt: a tela tem 951 e a faixa da hora (84 pt) fica
    a direita, entao a dobra cai em 475,5 pt do app. No Safari a divisao em 50% ja cai na dobra. */
+/* 1.424.8 (prints do VB 20/12: depois do multitarefas a tela aberta voltou com a esquerda estreita (475) e tudo descido): o iOS
+   pode devolver o innerWidth antigo por um tempo na volta. "E o Duo" (867) passa a exigir que a largura da janela E a do documento
+   estejam na faixa -- com a janela de volta grande, a divisao volta a metade e as curas da tela descida (so do Duo) nao rodam. */
+function VB_ehDuo(){
+  var a=window.innerWidth||0, b=(document.documentElement&&document.documentElement.clientWidth)||a, c=(window.visualViewport&&window.visualViewport.width)||b;
+  var ok=function(x){ return x>=860 && x<=875; };
+  return ok(a) && ok(b) && ok(Math.round(c));
+}
 function MESA_dobra(){
   var de=document.documentElement, iw=window.innerWidth, st=!!(window.navigator && navigator.standalone);
   var pc=!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
   de.classList.toggle('vb-mesa-pc', pc);
   /* 1.414.0 computador: metade e metade (--mx 50%, o padrao). Antes (1.347.0) a esquerda tinha 476 e a direita ia ate 640. */
   if(pc) de.style.setProperty('--mx', Math.round(iw/2)+'px');   /* em px: o 50% de reserva vira metade da metade dentro da tela */
-  else if(st && iw>=860 && iw<=875) de.style.setProperty('--mx', (951/2)+'px'); else de.style.removeProperty('--mx');
+  else if(st && VB_ehDuo()) de.style.setProperty('--mx', (951/2)+'px'); else de.style.removeProperty('--mx');
 }
 function MESA_liga(on){
   on=!!on;
