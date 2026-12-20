@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.424.6</title>
+<title>VB - v1.424.7</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -1199,9 +1199,9 @@ button{ text-transform:inherit; }
           <input id="ven-custo" type="text" inputmode="numeric" placeholder="0,00" onclick="this.select()" style="border:none;background:transparent;outline:none;font-size:16px;font-weight:700;color:var(--tx);width:100px;text-align:center;font-family:-apple-system,sans-serif;">
         </div>
       </div>
-      <div style="padding-left:12px;border-left:0.5px solid var(--ln2);text-align:center;">
+      <div style="padding-left:12px;border-left:0.5px solid var(--ln2);text-align:center;min-width:0;overflow:hidden;">
         <div style="font-size:9px;letter-spacing:2px;color:var(--mu2);font-weight:500;margin-bottom:2px;">LUCRO</div>
-        <span id="ven-lucro" style="font-size:16px;font-weight:700;color:var(--tx);">—</span>
+        <span id="ven-lucro" style="font-size:16px;font-weight:700;color:var(--tx);white-space:nowrap;">—</span>
       </div>
     </div>
     <div id="ven-margem" onclick="void 0" data-nopress style="-webkit-tap-highlight-color:transparent;display:none;text-align:center;font-size:10px;color:var(--tx);font-weight:600;margin-top:5px;line-height:1.5;"></div>
@@ -7254,6 +7254,7 @@ function VEN_updateLucro(){
     var lucro=t-c;
     var pct=Math.round((lucro/c)*100);
     el.innerHTML='R$ '+VEN_formatBR(lucro)+' <span style="font-size:11px;color:var(--tx);font-weight:600;">('+pct+'%)</span>';
+    VEN_lucroFit();
     el.style.color = lucro<0 ? 'var(--red)' : 'var(--ink)';
     var temSocio = (VEN_socioNome && VEN_socioValor>0 && VEN_socioValor<=c);
     var custoMeioMeio = temSocio && (Math.abs(VEN_socioValor/c - 0.5) < 0.005);
@@ -19899,6 +19900,16 @@ function VEN_trocaSnBusca(p){
     if(info){ info.style.color='var(--mu)'; info.textContent='J\u00c1 PASSOU AQUI'+(m.data_venda?(' \u00b7 VENDIDO '+dt(m.data_venda)):'')+(Number(m.custo)>0?(' \u00b7 CUSTO '+VB_kFmt(Number(m.custo))):''); info.style.display='block'; }
   });
 }
+/* 1.424.7 (print do VB 20/12: "% do lucro quebrando linha" -- R$ 45.500,00 (21%) na tela fechada): o LUCRO fica numa linha;
+   se nao couber na metade do cartao, a letra diminui (16 -> ate 12). */
+function VEN_lucroFit(){
+  try{ var el=document.getElementById('ven-lucro'); if(!el || !el.parentNode) return;
+    var cw=el.parentNode.clientWidth-14; if(!(cw>0)) return;
+    var f=16; el.style.fontSize=f+'px';
+    while(f>11 && el.getBoundingClientRect().width>cw){ f--; el.style.fontSize=f+'px'; }
+  }catch(e){}
+}
+try{ window.addEventListener('resize', function(){ clearTimeout(VEN_lucroFit._t); VEN_lucroFit._t=setTimeout(VEN_lucroFit, 120); }); }catch(e){}
 function VEN_socioDivNum(vsTot, cash, troca, ex){
   vsTot=Number(vsTot)||0; cash=Number(cash)||0; troca=Number(troca)||0; ex=Math.max(0, Number(ex)||0);
   var tot=cash+troca; if(!(vsTot>0) || !(tot-ex>0)) return null;
