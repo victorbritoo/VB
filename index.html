@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.425.0</title>
+<title>VB - v1.426.0</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -12766,6 +12766,51 @@ function REN_repDe(x, b){
    REESCREVIA a divida e os 12.500 que faltavam sumiam -- e a parcela ainda dava a diferenca
    como lucro da VB. Agora o repasse fecha igual ao recebimento do cliente: soma ate alcancar. */
 function REN_repPago(b){ return b?(Math.round((Number(b.repasse_pago)||0)*100)/100):0; }
+/* 1.426.0 (VB 22/12): data do repasse. Padrao = vencimento da parcela; parcela_baixas.repasse_venc muda so naquela parcela
+   (ex.: cliente paga em 10 dias, repasse combinado para 30). O vermelho do repasse segue essa data. */
+function REN_repVenc(x, b){ return String((b&&b.repasse_venc)||(x&&x.venc)||'').slice(0,10); }
+function REN_repVencEd(k){
+  var x=REN_cache&&REN_cache.map[k]; if(!x) return;
+  var b=REN_cache.bx[k]; if(!b) return;
+  var ov=document.getElementById('ren-baixa-ov');
+  if(!ov){
+    ov=document.createElement('div'); ov.id='ren-baixa-ov';
+    ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:100015;display:none;align-items:flex-end;justify-content:center;';
+    ov.addEventListener('click', function(e){ if(e.target===ov) ov.style.display='none'; });
+    MESA_fichaPoe(ov);
+  }
+  var dBR=REN_repVenc(x,b).split('-').reverse().join('/');
+  var IN='width:100%;box-sizing:border-box;padding:10px 8px;border:0.5px solid var(--ln3);border-radius:10px;background:var(--sf2);color:var(--tx);font-size:14px;text-align:center;font-family:-apple-system,sans-serif;';
+  var BT='width:100%;padding:9px;border:0.5px solid var(--ln3);border-radius:14px;background:var(--sf2);color:var(--tx);font-size:11px;letter-spacing:2px;font-weight:600;cursor:pointer;margin-top:8px;font-family:-apple-system,sans-serif;';
+  ov.innerHTML='<div style="width:100%;max-width:var(--fmw,460px);background:var(--bg);border-radius:var(--frd,18px 18px 0 0);padding:var(--fpt,18px) 16px calc(16px + env(safe-area-inset-bottom,0px));font-family:-apple-system,sans-serif;">'
+    +'<div style="text-align:center;font-size:11px;letter-spacing:2px;color:var(--tx);font-weight:600;margin-bottom:4px;">REPASSAR AT\u00c9</div>'
+    +'<div style="text-align:center;font-size:12px;color:var(--mu);margin-bottom:12px;">'+CLIP_esc(VB_nomeCurto(x.cliente))+' \u00b7 Parcela '+REN_nm(x)+' \u00b7 VENC '+HIST_fmtData(String(x.venc||'').slice(0,10))+'</div>'
+    +'<input data-selall id="renrv-data" inputmode="numeric" maxlength="10" onblur="autoCompleteDate(this)" value="'+dBR+'" style="'+IN+'">'
+    +'<button onclick="REN_repVencSalva(\''+k+'\',0)" style="'+BT+'background:var(--acc);color:var(--acc-tx);border:none;margin-top:12px;">SALVAR</button>'
+    +(b.repasse_venc?'<button onclick="REN_repVencSalva(\''+k+'\',1)" style="'+BT+'">VOLTAR \u00c0 DATA DA PARCELA</button>':'')
+    +'<button onclick="document.getElementById(\'ren-baixa-ov\').style.display=\'none\'" style="'+BT+'color:var(--mu2);font-weight:500;">FECHAR</button>'
+    +'</div>';
+  ov.style.display='flex';
+}
+function REN_repVencSalva(k, volta){
+  var x=REN_cache&&REN_cache.map[k]; if(!x) return;
+  var b=REN_cache.bx[k]; if(!b) return;
+  var d=null;
+  if(!volta){
+    d=REN_brToISO((document.getElementById('renrv-data')||{}).value);
+    if(!d){ VB_toast('Data inv\u00e1lida.'); return; }
+    if(d===String(x.venc||'').slice(0,10)) d=null;   /* igual ao vencimento = padrao */
+  }
+  var antes=REN_repVenc(x,b);
+  sb.from('parcela_baixas').update({repasse_venc:d}).eq('id', b.id).then(function(res){
+    if(res.error){ VB_erro(res.error.message); return; }
+    b.repasse_venc=d;
+    try{ VB_log('RECEB\u00cdVEIS','data do repasse', x.cliente, REN_rotVenc(x)+(REN_socioLog(x)?(' \u00b7 '+REN_socioLog(x)):'')+' \u00b7 REPASSAR AT\u00c9 '+HIST_fmtData(antes)+' \u2192 '+HIST_fmtData(REN_repVenc(x,b))); }catch(e){}
+    VB_toast(d?('Repasse at\u00e9 '+HIST_fmtData(d)+'.'):'Repasse volta \u00e0 data da parcela.');
+    var bo=document.getElementById('ren-baixa-ov'); if(bo) bo.style.display='none';
+    REN_abrir();
+  }).catch(function(e){ VB_toast('Sem conex\u00e3o \u2014 nada gravado.'); });
+}
 function REN_repFalta(x, b){
   if(!b || b.repassado_em) return 0;
   var f=Math.round((REN_repDe(x, b)-REN_repPago(b))*100)/100;
@@ -14944,7 +14989,7 @@ function REN_render(){
     return '<div style="background:var(--sf);border:0.5px solid var(--ln3);border-radius:12px;padding:9px 12px;margin-top:6px;display:flex;align-items:center;gap:8px;opacity:0.75;">'
       +'<div onclick="REN_ficha(\''+REN_key(x)+'\')" style="flex:1;min-width:0;cursor:pointer;">'
       +'<div style="display:flex;align-items:baseline;font-size:12px;font-weight:700;color:var(--mu);text-transform:uppercase;"><span style="flex:1;min-width:0;display:flex;align-items:baseline;"><span class="ren-nm" data-n="'+CLIP_esc(VB_nomeCurto(x.cliente))+'" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+CLIP_esc(VB_nomeCurto(x.cliente))+'</span>'+REN_vfa(x.tab)+'</span><span style="white-space:nowrap;flex:none;padding-left:8px;">'+HIST_fmtMoeda(Number(b.valor_recebido)||0)+' \u00b7 <span style="font-weight:600;">'+dt.slice(8,10)+'/'+dt.slice(5,7)+'</span></span></div>'
-      +(function(){ var oi2=REN_cache.opInfo&&REN_cache.opInfo[x.tab+'|'+x.opId]; var _rp2=REN_repFalta(x, b); if(_rp2>0) return '<div style="font-size:10px;color:'+((String(x.venc||'').slice(0,10)<=REN_hojeISO())?'var(--red)':'var(--tx)')+';font-weight:600;margin-top:1px;">REPASSE PENDENTE \u00b7 '+HIST_fmtMoeda(_rp2)+(oi2?(' \u00b7 '+CLIP_esc(String(oi2.socio).toUpperCase())):'')+'</div>'; if(b.repassado_em) return '<div style="font-size:10px;color:var(--mu2);font-weight:600;margin-top:1px;">repassado '+String(b.repassado_em).slice(8,10)+'/'+String(b.repassado_em).slice(5,7)+(b.repasse_nota?(' \u00b7 '+CLIP_esc(b.repasse_nota)):'')+'</div>'; return ''; })()
+      +(function(){ var oi2=REN_cache.opInfo&&REN_cache.opInfo[x.tab+'|'+x.opId]; var _rp2=REN_repFalta(x, b); if(_rp2>0) return '<div style="font-size:10px;color:'+((REN_repVenc(x,b)<=REN_hojeISO())?'var(--red)':'var(--tx)')+';font-weight:600;margin-top:1px;">REPASSE PENDENTE \u00b7 '+HIST_fmtMoeda(_rp2)+(oi2?(' \u00b7 '+CLIP_esc(String(oi2.socio).toUpperCase())):'')+'</div>'; if(b.repassado_em) return '<div style="font-size:10px;color:var(--mu2);font-weight:600;margin-top:1px;">repassado '+String(b.repassado_em).slice(8,10)+'/'+String(b.repassado_em).slice(5,7)+(b.repasse_nota?(' \u00b7 '+CLIP_esc(b.repasse_nota)):'')+'</div>'; return ''; })()
       +(b.nota?('<div style="font-size:10px;color:var(--tx2);font-weight:600;margin-top:2px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+CLIP_esc(b.nota)+'</div>'):'')   /* v1.309.0: nota da baixa em linha propria, acima do contador */
       +'<div style="font-size:10px;letter-spacing:0.3px;color:var(--so);margin-top:2px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+REN_nm(x)+(Number(b.valor_recebido)!==Number(x.valor)?(' \u00b7 '+REN_termo(x.tab).toLowerCase()+' '+HIST_fmtMoeda(x.valor)):'')+(rc?(' \u00b7 '+CLIP_esc(rc)):'')+'</div>'
       +'</div>'
@@ -15156,7 +15201,7 @@ function REN_render(){
     var repTot=0, _hjR=REN_hojeISO(), repRed=false;
     repPend.forEach(function(x){
       repTot+=REN_repFalta(x, bx[REN_key(x)]);
-      var _v=String(x.venc||'').slice(0,10); if(_v && _v<=_hjR) repRed=true;
+      var _v=REN_repVenc(x, bx[REN_key(x)]); if(_v && _v<=_hjR) repRed=true;
     });
     hh+=secHdr('A REPASSAR \u00b7 '+repPend.length, HIST_fmtMoeda(repTot), repRed);
     /* AGRUPADO POR SOCIO (v1.300.4). Esta pilha so esvazia quando o VB paga o socio, entao ela
@@ -15171,7 +15216,7 @@ function REN_render(){
       var nmG=oiG?String(oiG.socio).toUpperCase():'S\u00d3CIO';
       if(!_gMap[nmG]){ _gMap[nmG]={nome:nmG, itens:[], tot:0, red:false}; _gOrd.push(_gMap[nmG]); }
       var g=_gMap[nmG]; g.itens.push(x); g.tot+=REN_repFalta(x, bx[REN_key(x)]);
-      var _vg=String(x.venc||'').slice(0,10); if(_vg && _vg<=_hjR) g.red=true;
+      var _vg=REN_repVenc(x, bx[REN_key(x)]); if(_vg && _vg<=_hjR) g.red=true;
     });
     _gOrd.sort(function(a,b2){ return b2.tot-a.tot; });
     _gOrd.forEach(function(g, gi){
@@ -15189,10 +15234,10 @@ function REN_render(){
       g.itens.forEach(function(x){
       var b2=bx[REN_key(x)], k2=REN_key(x);
       var dr=String(b2.recebido_em||x.venc).slice(0,10);
-      var _vc2=String(x.venc||'').slice(0,10); /* linha de cima: mesma coluna de data dos outros cards */
+      var _vc2=REN_repVenc(x, b2); /* 1.426.0: data do repasse (padrao = vencimento); tocar na data muda */
       hh+='<div style="background:var(--sf);border:0.5px solid var(--ln2);border-radius:12px;padding:9px 12px;margin-top:6px;display:flex;align-items:center;gap:8px;">'
         +'<div onclick="REN_ficha(\''+k2+'\')" style="flex:1;min-width:0;cursor:pointer;">'
-        +'<div style="display:flex;align-items:baseline;font-size:12px;font-weight:700;text-transform:uppercase;color:var(--tx);"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+CLIP_esc(VB_nomeCurto(x.cliente))+REN_vfa(x.tab)+'</span><span style="white-space:nowrap;flex:none;padding-left:8px;"><span'+((_vc2.length>=10 && _vc2<=_hjR)?' style="color:var(--red);"':'')+'>'+HIST_fmtMoeda(REN_repDe(x, b2))+'</span>'+(_vc2.length>=10?(' \u00b7 <span style="font-weight:600;">'+_vc2.slice(8,10)+'/'+_vc2.slice(5,7)+'</span>'):'')+'</span></div>'
+        +'<div style="display:flex;align-items:baseline;font-size:12px;font-weight:700;text-transform:uppercase;color:var(--tx);"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+CLIP_esc(VB_nomeCurto(x.cliente))+REN_vfa(x.tab)+'</span><span style="white-space:nowrap;flex:none;padding-left:8px;"><span'+((_vc2.length>=10 && _vc2<=_hjR)?' style="color:var(--red);"':'')+'>'+HIST_fmtMoeda(REN_repDe(x, b2))+'</span>'+(_vc2.length>=10?(' \u00b7 <span onclick="event.stopPropagation();REN_repVencEd(\''+k2+'\')" style="font-weight:600;cursor:pointer;'+(b2.repasse_venc?'text-decoration:underline;':'')+'">'+(b2.repasse_venc?'AT\u00c9 ':'')+_vc2.slice(8,10)+'/'+_vc2.slice(5,7)+'</span>'):'')+'</span></div>'
         +(REN_repPago(b2)>0?('<div style="font-size:10px;color:var(--mu2);font-weight:600;margin-top:1px;white-space:nowrap;">PAGO: '+HIST_fmtMoeda(REN_repPago(b2))+' \u00b7 RESTA: '+HIST_fmtMoeda(REN_repFalta(x, b2))+'</div>'):'')
         +'<div style="font-size:10px;letter-spacing:0.3px;color:var(--so);margin-top:2px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+REN_nm(x)+' \u00b7 recebida '+dr.slice(8,10)+'/'+dr.slice(5,7)+'</div>'
         +'</div>'
@@ -15459,7 +15504,7 @@ function REN_ficha(k, exp){
         : (_rpg>0
             ? ('PAGO: '+HIST_fmtMoeda(_rpg)+_rnt+' \u00b7 RESTA: '+HIST_fmtMoeda(_rft))   /* v1.309.3: nota colada no PAGO, que e o que ela descreve */
             : ('PENDENTE \u00b7 '+HIST_fmtMoeda(_rv)+_rnt));
-      _bRep='<div style="margin-bottom:4px;min-width:0;"><div style="font-size:8px;letter-spacing:1px;color:var(--so);font-weight:700;">REPASSE</div><div style="font-size:12px;font-weight:600;margin-top:1px;color:'+((b.repassado_em || String(x.venc||'').slice(0,10)>REN_hojeISO())?'var(--tx)':'var(--red)')+';">'+_rtx+'</div>'+(_rLis?REN_repNotaHtml(_rLis, (b.repassado_em?(_rpg>0?_rpg:(Number(b.repasse_valor)||_rv)):_rpg)):'')+'</div>';
+      _bRep='<div style="margin-bottom:4px;min-width:0;"><div style="font-size:8px;letter-spacing:1px;color:var(--so);font-weight:700;">REPASSE</div><div style="font-size:12px;font-weight:600;margin-top:1px;color:'+((b.repassado_em || REN_repVenc(x,b)>REN_hojeISO())?'var(--tx)':'var(--red)')+';">'+_rtx+'</div>'+((!b.repassado_em && b.repasse_venc)?('<div style="font-size:10px;color:var(--mu2);font-weight:600;margin-top:1px;">REPASSAR AT\u00c9 '+HIST_fmtData(b.repasse_venc)+'</div>'):'')+(_rLis?REN_repNotaHtml(_rLis, (b.repassado_em?(_rpg>0?_rpg:(Number(b.repasse_valor)||_rv)):_rpg)):'')+'</div>';
     }
   }
   if(oi){
@@ -17264,7 +17309,7 @@ function SOC_recebFoto(){
     var b=REN_cache.bx[REN_key(x)], v=0, data=x.venc;
     if(b){
       if(b.repassado_em) return;            /* ja pago a ele: nao e mais recebivel */
-      v=REN_repFalta(x, b); data=String(b.venc||x.venc||'').slice(0,10);   /* so o saldo */
+      v=REN_repFalta(x, b); data=String(b.repasse_venc||b.venc||x.venc||'').slice(0,10);   /* 1.426.0: data do repasse quando mudada */   /* so o saldo */
     } else {
       var _ad=REN_adiDe(x);   /* v1.319.0: repasse adiantado ja saiu -- fica so o que falta */
       v=(Number(REN_repAlvo(oi, x))||0)-(_ad?(Number(_ad.valor)||0):0);
@@ -24298,7 +24343,7 @@ function MESA_resumoHome(el){
   /* 1.419.1 (VB 03/12: "se todo mundo pedir o repasse hoje, esse (pago adiantado, ainda preto) nao entra -- hoje eu nao tenho a obrigacao"):
      o quadro A REPASSAR e a coluna HOJE contam so o repasse cuja parcela JA VENCEU (venc <= hoje), a mesma regua do A PAGAR.
      O pago adiantado continua na lista A REPASSAR das ENTRADAS, em preto, ate vencer. */
-  (REN_cache.itens||[]).forEach(function(x){ var b=bx[REN_key(x)]; if(!b) return; if(String(x.venc||'').slice(0,10)>hoje) return; var f=0; try{ f=REN_repFalta(x, b); }catch(e){} if(f>0.005){ rp+=f; rn++; rRed=true; } });
+  (REN_cache.itens||[]).forEach(function(x){ var b=bx[REN_key(x)]; if(!b) return; if(REN_repVenc(x,b)>hoje) return; var f=0; try{ f=REN_repFalta(x, b); }catch(e){} if(f>0.005){ rp+=f; rn++; rRed=true; } });
   /* RECEBIDO/PAGO HOJE: so o que de fato entrou e saiu hoje (pagamentos com data de hoje, inclusive
      parcial e atrasada recebida hoje). Nada de saldo previsto: o cliente pode nao pagar e o VB pode
      nao pagar no dia. FALTA = o que ainda esta em aberto para hoje (a pagar inclui as vencidas). */
