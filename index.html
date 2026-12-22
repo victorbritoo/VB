@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.424.12</title>
+<title>VB - v1.425.0</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -5791,7 +5791,7 @@ function VB_darkToggle(){
   VB_darkApply(on);
 }
 try{ if(localStorage.getItem('vb_dark')==='1') VB_darkApply(true); }catch(e){}
-var VB_VER_DATA='20/12/2026'; /* 1.362.0: data da versao (o changelog saiu do HTML). Atualizar a cada versao, junto com o <title>. */
+var VB_VER_DATA='22/12/2026'; /* 1.362.0: data da versao (o changelog saiu do HTML). Atualizar a cada versao, junto com o <title>. */
 (function(){ /* badge deriva do <title> (versao) e de VB_VER_DATA (data; antes a 1a entrada do changelog).
    Precisa rodar DEPOIS do documento montado: este script vive no meio do body e o
    changelog so aparece milhares de linhas abaixo — rodando na hora, o seletor da data
@@ -14414,6 +14414,37 @@ function REN_proFechar(){
    logo depois do nome da operacao -- "WET H6 HEV · #OUT/26 · VENC 15/12/2026 · R$ 13.800,00 · 16/12/2026". O Fernandes grava igual. */
 /* 1.424.0 (VB 17/12: "log mais completo sem ficar grande"): o socio da operacao, para os logs de repasse */
 function REN_socioLog(x){ try{ var oi=REN_cache&&REN_cache.opInfo&&REN_cache.opInfo[x.tab+'|'+x.opId]; return (oi&&oi.socio)?String(oi.socio).toUpperCase():''; }catch(e){ return ''; } }
+/* 1.425.0: le a nota do repasse em partes ("20,5K PIX X · 25K CASH"). Valor: 20,5K = 20500; 29.225 = 29225; 1.400,50 = 1400,5.
+   Devolve null se tiver menos de 2 partes. */
+function REN_repNotaLista(n){
+  var ps=String(n||'').split(/\s*\u00b7\s*/).map(function(s){return s.trim();}).filter(Boolean);
+  if(ps.length<2) return null;
+  return ps.map(function(s){
+    var m=s.match(/^R?\$?\s*([\d][\d.,]*)\s*(K|MIL)?\b\s*(.*)$/i), v=null, vt='', tx=s;
+    if(m){
+      var t=m[1];
+      if(m[2]) v=Number(t.replace(/\./g,'').replace(',','.'))*1000;
+      else v=Number(t.replace(/\./g,'').replace(',','.'));
+      if(isNaN(v)) v=null; else { vt=m[1]+(m[2]?m[2].toUpperCase():''); tx=m[3]||''; }
+    }
+    return {v:v, vt:vt, tx:tx};
+  });
+}
+function REN_repNotaHtml(L, alvo){
+  var h='<div style="margin-top:4px;display:grid;grid-template-columns:auto 1fr;column-gap:10px;row-gap:1px;font-size:12px;font-weight:600;color:var(--mu);">';
+  var soma=0, todos=true;
+  L.forEach(function(r){
+    if(r.v==null) todos=false; else soma+=r.v;
+    h+='<div style="text-align:right;white-space:nowrap;color:var(--tx);">'+CLIP_esc(r.vt||'')+'</div><div style="min-width:0;">'+CLIP_esc(r.tx||'')+'</div>';
+  });
+  h+='</div>';
+  if(todos && alvo>0){
+    var d=Math.round((alvo-soma)*100)/100;
+    h+='<div style="margin-top:3px;font-size:10px;letter-spacing:1px;font-weight:700;color:'+(Math.abs(d)<0.01?'var(--mu2)':'var(--red)')+';">'
+      +(Math.abs(d)<0.01?'FECHA':(d>0?('FALTA '+HIST_fmtMoeda(d)):('SOBRA '+HIST_fmtMoeda(-d))))+'</div>';
+  }
+  return h;
+}
 function REN_rotVenc(x){ if(!x) return ''; return (x.rot||'')+(x.venc?(' \u00b7 VENC '+HIST_fmtData(x.venc)):''); }
 function REN_proCalc(sugerir){
   var x=REN_cache&&REN_cache.map[REN_proK]; if(!x) return;
@@ -15417,7 +15448,10 @@ function REN_ficha(k, exp){
       /* a nota fecha a linha entre parenteses, no mesmo tamanho: em 9px e --so2 (#ccc) ela nao lia.
          Fica em --mu, um degrau abaixo do numero, e nunca em vermelho -- vermelho e do estado.
          No PARCIAL ela cola no valor PAGO, que e a que ela descreve. */
-      var _rnt=b.repasse_nota?('<span style="color:var(--mu);font-weight:600;"> ('+CLIP_esc(b.repasse_nota)+')</span>'):'';
+      /* 1.425.0 (VB 22/12): nota com 2+ partes separadas por "·" vira LISTA, um repasse por linha (valor | forma),
+         com conferencia no fim (FECHA / FALTA / SOBRA). Nota de uma parte so continua entre parenteses. */
+      var _rLis=REN_repNotaLista(b.repasse_nota);
+      var _rnt=(b.repasse_nota && !_rLis)?('<span style="color:var(--mu);font-weight:600;"> ('+CLIP_esc(b.repasse_nota)+')</span>'):'';
       /* a segunda linha usa a MESMA fonte e o mesmo peso da primeira, so um degrau de cor --
          o combinado nao se repete aqui porque ele ja esta no bloco do socio, logo ao lado. */
       var _rtx=b.repassado_em
@@ -15425,7 +15459,7 @@ function REN_ficha(k, exp){
         : (_rpg>0
             ? ('PAGO: '+HIST_fmtMoeda(_rpg)+_rnt+' \u00b7 RESTA: '+HIST_fmtMoeda(_rft))   /* v1.309.3: nota colada no PAGO, que e o que ela descreve */
             : ('PENDENTE \u00b7 '+HIST_fmtMoeda(_rv)+_rnt));
-      _bRep='<div style="margin-bottom:4px;min-width:0;"><div style="font-size:8px;letter-spacing:1px;color:var(--so);font-weight:700;">REPASSE</div><div style="font-size:12px;font-weight:600;margin-top:1px;color:'+((b.repassado_em || String(x.venc||'').slice(0,10)>REN_hojeISO())?'var(--tx)':'var(--red)')+';">'+_rtx+'</div></div>';
+      _bRep='<div style="margin-bottom:4px;min-width:0;"><div style="font-size:8px;letter-spacing:1px;color:var(--so);font-weight:700;">REPASSE</div><div style="font-size:12px;font-weight:600;margin-top:1px;color:'+((b.repassado_em || String(x.venc||'').slice(0,10)>REN_hojeISO())?'var(--tx)':'var(--red)')+';">'+_rtx+'</div>'+(_rLis?REN_repNotaHtml(_rLis, (b.repassado_em?(_rpg>0?_rpg:(Number(b.repasse_valor)||_rv)):_rpg)):'')+'</div>';
     }
   }
   if(oi){
