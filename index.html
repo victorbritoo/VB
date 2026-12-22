@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.426.1</title>
+<title>VB - v1.426.2</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -12779,13 +12779,12 @@ function REN_repVencEd(k){
     ov.addEventListener('click', function(e){ if(e.target===ov) ov.style.display='none'; });
     MESA_fichaPoe(ov);
   }
-  var dBR=REN_repVenc(x,b).split('-').reverse().join('/');
   var IN='width:100%;box-sizing:border-box;padding:10px 8px;border:0.5px solid var(--ln3);border-radius:10px;background:var(--sf2);color:var(--tx);font-size:14px;text-align:center;font-family:-apple-system,sans-serif;';
   var BT='width:100%;padding:9px;border:0.5px solid var(--ln3);border-radius:14px;background:var(--sf2);color:var(--tx);font-size:11px;letter-spacing:2px;font-weight:600;cursor:pointer;margin-top:8px;font-family:-apple-system,sans-serif;';
   ov.innerHTML='<div style="width:100%;max-width:var(--fmw,460px);background:var(--bg);border-radius:var(--frd,18px 18px 0 0);padding:var(--fpt,18px) 16px calc(16px + env(safe-area-inset-bottom,0px));font-family:-apple-system,sans-serif;">'
     +'<div style="text-align:center;font-size:11px;letter-spacing:2px;color:var(--tx);font-weight:600;margin-bottom:4px;">REPASSAR AT\u00c9</div>'
     +'<div style="text-align:center;font-size:12px;color:var(--mu);margin-bottom:12px;">'+CLIP_esc(VB_nomeCurto(x.cliente))+' \u00b7 Parcela '+REN_nm(x)+' \u00b7 VENC '+HIST_fmtData(String(x.venc||'').slice(0,10))+'</div>'
-    +'<input data-selall id="renrv-data" inputmode="numeric" maxlength="10" onblur="autoCompleteDate(this)" value="'+dBR+'" style="'+IN+'">'
+    +'<input id="renrv-data" type="date" autocomplete="off" value="'+REN_repVenc(x,b)+'" style="-webkit-appearance:none;appearance:none;display:block;min-height:44px;'+IN+'">'   /* 1.426.2: calendario (VB 22/12) */
     +'<button onclick="REN_repVencSalva(\''+k+'\',0)" style="'+BT+'background:var(--acc);color:var(--acc-tx);border:none;margin-top:12px;">SALVAR</button>'
     +(b.repasse_venc?'<button onclick="REN_repVencSalva(\''+k+'\',1)" style="'+BT+'">VOLTAR \u00c0 DATA DA PARCELA</button>':'')
     +'<button onclick="document.getElementById(\'ren-baixa-ov\').style.display=\'none\'" style="'+BT+'color:var(--mu2);font-weight:500;">FECHAR</button>'
@@ -12797,7 +12796,7 @@ function REN_repVencSalva(k, volta){
   var b=REN_cache.bx[k]; if(!b) return;
   var d=null;
   if(!volta){
-    d=REN_brToISO((document.getElementById('renrv-data')||{}).value);
+    d=String((document.getElementById('renrv-data')||{}).value||'').slice(0,10); if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) d='';
     if(!d){ VB_toast('Data inv\u00e1lida.'); return; }
     if(d===String(x.venc||'').slice(0,10)) d=null;   /* igual ao vencimento = padrao */
   }
