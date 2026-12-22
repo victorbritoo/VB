@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.427.1</title>
+<title>VB - v1.427.2</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -12808,7 +12808,7 @@ function REN_repPagsHtml(L, k, x, b, comX){
     +'<div style="display:flex;justify-content:space-between;align-items:baseline;font-size:11px;margin-top:4px;font-weight:700;">'
     +'<span style="color:var(--tx);">'+HIST_fmtMoeda(REN_repPago(b))+'</span>'
     +(falta>0?('<span style="color:'+(venceu?'var(--red)':'var(--tx)')+';font-size:10px;">RESTA: '+HIST_fmtMoeda(falta)+(b.repasse_venc?(' \u00b7 AT\u00c9 '+HIST_fmtData(String(b.repasse_venc).slice(0,10)).slice(0,5)):'')+'</span>')
-             :('<span style="color:var(--mu);font-size:10px;">REPASSADO'+((!comX&&b.repassado_em)?(' '+HIST_fmtData(String(b.repassado_em).slice(0,10))):'')+'</span>'))
+             :('<span style="color:var(--mu);font-size:10px;">QUITADO'+((!comX&&b.repassado_em)?(' '+HIST_fmtData(String(b.repassado_em).slice(0,10))):'')+'</span>'))
     +'</div>';
   return '<div style="border-top:0.5px solid var(--ln3);margin-top:2px;padding-top:6px;"><div style="font-size:8px;letter-spacing:1px;color:var(--so);font-weight:700;margin-bottom:1px;text-align:center;">REPASSES</div>'+ph+'</div>';
 }
@@ -13637,7 +13637,7 @@ function REN_cpLista(){
   var venc=abertas.filter(function(c){ return String(c.venc||'')>=hoje; });
   var tot=0, totVB=0; abertas.forEach(function(c){ var f=REN_cpFalta(c); tot+=f; totVB+=REN_cpVBDe(c,f); });
   var tAtr=0; atr.forEach(function(c){ tAtr+=REN_cpFalta(c); });
-  function sec(esq, dir, red){ return '<div style="display:flex;justify-content:space-between;align-items:baseline;margin:8px 4px 2px;"><span style="font-size:9px;letter-spacing:2px;color:'+(red?'var(--red)':'var(--so)')+';font-weight:700;">'+esq+'</span>'+(dir?('<span style="font-size:11px;font-weight:700;color:'+(red?'var(--red)':'var(--tx)')+';">'+dir+'</span>'):'')+'</div>'; }
+  function sec(esq, dir, red){ return '<div data-priv="1" style="display:flex;justify-content:space-between;align-items:baseline;margin:8px 4px 2px;"><span style="font-size:10px;letter-spacing:2px;color:'+(red?'var(--red)':'var(--so)')+';font-weight:700;">'+esq+'</span>'+(dir?('<span style="font-size:11px;font-weight:700;color:'+(red?'var(--red)':'var(--tx)')+';">'+dir+'</span>'):'')+'</div>'; }
   var hh='';
   if(REN_cache.cpErro) hh+='<div style="font-size:10px;color:var(--red);font-weight:600;text-align:center;margin-bottom:8px;">Contas a pagar indispon\u00edveis: '+CLIP_esc(REN_cache.cpErro)+'</div>';
   /* sub PAGAS: o que ja saiu. Mesma tabela, outra pergunta. */
@@ -15008,7 +15008,8 @@ function REN_render(){
      mostra o criterio atual */
   function chipTipo(){ var L=''; REN_TIPOS.forEach(function(t){ if(t[0]===REN_tipo) L=t[1]; }); var on=!!REN_tipo; return '<span onclick="REN_cicloTipo()" style="display:inline-flex;align-items:center;padding:5px 12px;border-radius:999px;font-size:10px;letter-spacing:1px;font-weight:600;cursor:pointer;'+(on?'background:var(--acc);color:var(--acc-tx);border:0.5px solid var(--acc);':'background:var(--sf);color:var(--mu2);border:0.5px solid var(--ln);')+'">'+L+'</span>'; }
   function chipOrd(){ var L={data:'DATA',valor:'VALOR',cliente:'CLIENTE'}; return '<span onclick="REN_cicloSort()" style="display:inline-flex;align-items:center;padding:5px 12px;border-radius:999px;font-size:10px;letter-spacing:1px;font-weight:600;cursor:pointer;background:var(--sf);color:var(--mu2);border:0.5px solid var(--ln);">'+(L[REN_sort]||'DATA')+'</span>'; }
-  function secHdr(esq, dir, red){ return '<div style="display:flex;justify-content:space-between;align-items:baseline;margin:8px 4px 2px;"><span style="font-size:9px;letter-spacing:2px;color:'+(red?'var(--red)':'var(--so)')+';font-weight:700;">'+esq+'</span>'+(dir?('<span style="font-size:11px;font-weight:700;color:'+(red?'var(--red)':'var(--tx)')+';">'+dir+'</span>'):'')+'</div>'; }
+  /* 1.427.2 (VB 22/12): titulo de secao no mesmo tamanho da linha do mes (10px). data-priv: o olho esconde os valores por ele */
+  function secHdr(esq, dir, red){ return '<div data-priv="1" style="display:flex;justify-content:space-between;align-items:baseline;margin:8px 4px 2px;"><span style="font-size:10px;letter-spacing:2px;color:'+(red?'var(--red)':'var(--so)')+';font-weight:700;">'+esq+'</span>'+(dir?('<span style="font-size:11px;font-weight:700;color:'+(red?'var(--red)':'var(--tx)')+';">'+dir+'</span>'):'')+'</div>'; }
   function card(x, atrasada, dataCurta){
     var k=REN_key(x);
     /* vermelho = precisa de voce HOJE. O dia do vencimento e o ultimo em que da pra agir,
@@ -15271,9 +15272,9 @@ function REN_render(){
       repTot+=REN_repFalta(x, bx[REN_key(x)]);
       var _v=REN_repVenc(x, bx[REN_key(x)]); if(_v && _v<=_hjR) repVcd+=REN_repFalta(x, bx[REN_key(x)]);
     });
-    /* 1.427.1 (VB 22/12): total em cinza e, entre parenteses, so o VENCIDO em vermelho. Tudo vencido = total vermelho, sem repetir. */
+    /* 1.427.2 (VB 22/12): mesmo desenho da linha do mes -- total preto e, entre parenteses, menor, so o VENCIDO em vermelho. Tudo vencido = total vermelho, sem repetir. */
     var _tdV=(repVcd>0 && repTot-repVcd<0.005);
-    hh+=secHdr('A REPASSAR \u00b7 '+repPend.length, _tdV?HIST_fmtMoeda(repTot):('<span style="color:var(--mu);">'+HIST_fmtMoeda(repTot)+'</span>'+(repVcd>0?(' <span style="color:var(--red);">('+HIST_fmtMoeda(repVcd)+')</span>'):'')), _tdV);
+    hh+=secHdr('A REPASSAR \u00b7 '+repPend.length, HIST_fmtMoeda(repTot)+((repVcd>0&&!_tdV)?(' <span style="font-size:10px;font-weight:600;color:var(--red);">('+HIST_fmtMoeda(repVcd)+')</span>'):''), _tdV);
     /* AGRUPADO POR SOCIO (v1.300.4). Esta pilha so esvazia quando o VB paga o socio, entao ela
        cresce sozinha no topo da tela que ele mais abre. Agrupar encolhe a lista mostrando, nao
        escondendo: a pergunta e "quanto devo a cada um", e o pagamento tambem sai junto -- o

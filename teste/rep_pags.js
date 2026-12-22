@@ -24,7 +24,7 @@ const r=await pg.evaluate(async()=>{
   out.apagou=[row.repasse_pago,row.repassado_em,(row.repasse_pags||[]).length,row.repasse_nota,REN_repFalta(x,row)];
   /* antigo: so a nota, sem lista -> sem x, com FECHA */
   row={id:1,recebido_em:'2026-12-20T12:00:00Z',repasse_valor:10000,repasse_pago:10000,repassado_em:'2026-12-21T12:00:00Z',repasse_nota:'4K PIX \u00b7 6K CASH'};REN_cache.bx[k]=row;REN_ficha(k);
-  out.antigo=[document.querySelectorAll('[onclick^="REN_apagaRep"]').length,/REPASSES R\$ 4\.000,00 ?PIX R\$ 6\.000,00 ?CASH R\$ 10\.000,00 REPASSADO 21\/12\/2026/.test(ov.innerText.replace(/\s+/g,' ')),/EDITAR REPASSE/.test(ov.innerText)];
+  out.antigo=[document.querySelectorAll('[onclick^="REN_apagaRep"]').length,/REPASSES R\$ 4\.000,00 ?PIX R\$ 6\.000,00 ?CASH R\$ 10\.000,00 QUITADO 21\/12\/2026/.test(ov.innerText.replace(/\s+/g,' ')),/EDITAR REPASSE/.test(ov.innerText)];
   /* x do pagamento sem repasse pago: um toque nao apaga */
   delete REN_cache.bx[k]; const s=document.createElement('span'); REN_apagaPag(s,'9',k); await W(450); out.pag1=dels; REN_apagaPag(s,'9',k); await W(60); out.pag2=dels;
   row={id:1,recebido_em:'2026-12-20T12:00:00Z',repasse_valor:10000,repasse_pago:9000,repasse_pags:[{v:4000,d:'2026-12-20',n:'PIX FULANO'},{v:5000,d:'2026-12-21',n:'CASH GRUPO'}]};REN_cache.bx[k]=row;REN_ficha(k);
@@ -32,5 +32,5 @@ const r=await pg.evaluate(async()=>{
   return out;});
 if(process.env.FOTO) await pg.waitForTimeout(3500);if(process.env.FOTO) await pg.screenshot({path:process.env.FOTO});
 console.log(JSON.stringify(r,null,1),errs);
-const ok=!errs.length&&r.parcial&&/R\$ 10\.000,00 REPASSADO/.test(r.ficha)&&r.p1.join()==='4000,false,1'&&r.fim.slice(0,3).join('|')==='10000|true|2026-12-20,2026-12-21,2026-12-22'&&r.nx===3&&!/EDITAR REPASSE/.test(r.ficha)&&r.umToque===0&&r.apagou[0]===5000&&r.apagou[1]===null&&r.apagou[2]===2&&r.apagou[4]===5000&&r.antigo.join()==='0,true,true'&&r.pag1===0&&r.pag2===1;
+const ok=!errs.length&&r.parcial&&/R\$ 10\.000,00 QUITADO/.test(r.ficha)&&r.p1.join()==='4000,false,1'&&r.fim.slice(0,3).join('|')==='10000|true|2026-12-20,2026-12-21,2026-12-22'&&r.nx===3&&!/EDITAR REPASSE/.test(r.ficha)&&r.umToque===0&&r.apagou[0]===5000&&r.apagou[1]===null&&r.apagou[2]===2&&r.apagou[4]===5000&&r.antigo.join()==='0,true,true'&&r.pag1===0&&r.pag2===1;
 console.log(ok?'OK':'FALHOU');await b.close();process.exit(ok?0:1);})();
