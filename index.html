@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.429.0</title>
+<title>VB - v1.430.0</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -10202,7 +10202,7 @@ function PAG_confirmarOperacao(btn){
       if(!(ehAtualizacao && VB_logIgual(_pv,_lr))) VB_log('PAGAMENTO', ehAtualizacao?'editou':'criou', _reg, _det);
       /* 1.417.0: saldo zerado (com VALOR TOTAL) marca encerrado_em; o ja encerrado nao muda de data */
       var _sz=total-itens.reduce(function(a,p){ return a+(p.cr?-1:1)*(PAG_parseBR(p.valor)||0); },0);
-      if(total>0 && Math.abs(_sz)<0.005 && PAG_currentOperationId){ sb.from('pagamentos').update({encerrado_em:VB_carimbo()}).eq('id',PAG_currentOperationId).is('encerrado_em',null).then(function(){}, function(){}); }
+      if(total>0 && Math.abs(_sz)<0.005 && PAG_currentOperationId){ sb.from('pagamentos').update({encerrado_em:VB_carimbo()}).eq('id',PAG_currentOperationId).is('encerrado_em',null).then(function(){ MESA_pagUltTs=0; }, function(){}); }
       if(ehAtualizacao&&VB_logPrev){ for(var _k in _lr){ VB_logPrev[_k]=_lr[_k]; } }
     }catch(e){}
     VB_toast(ehAtualizacao ? 'Operação atualizada.' : 'Operação confirmada e registrada.');
@@ -26006,12 +26006,13 @@ function MESA_merPinta(forca){
    dos documentos nao encerrados (encontro de contas, sem VALOR TOTAL, so conta no numero) e leva ao
    Historico na aba PAGAMENTOS EM ABERTO. Ultimos 5 no desenho do Historico (TOTAL · SALDO), documento
    aberto na direita (ABRIR PAGAMENTO, ENCERRAR/REABRIR, foto) e simulacao ao vivo com a foto do extrato. */
+var MESA_pagFim=null;   /* 1.430.0: ultimos 5 encerrados */
 var MESA_pagSig=null, MESA_pagUlt=null, MESA_pagAbe=null, MESA_pagUltTs=0, MESA_pagVer=null;
 function MESA_pagAtivo(){ return !!(MESA_on && VB_telaAtual==='pag'); }
 function MESA_pagSoma(arr){ var s=0; (arr||[]).forEach(function(p){ s+=(p.cr?-1:1)*(PAG_parseBR(p.valor||'0')||0); }); return s; }
 function MESA_pagAssin(){
   var t=''; try{ t=JSON.stringify(PAG_pagamentos||[]); }catch(e){}
-  return MESA_fv('pag-total')+'|'+MESA_fv('pag-nome')+'|'+t+'|'+(MESA_pagVer?MESA_pagVer.id+(MESA_pagVer.encerrado_em?'e':''):'')+'|'+(MESA_pagUlt?MESA_pagUlt.length:'-')+'|'+(MESA_pagAbe?MESA_pagAbe.length:'-')+'|'+((typeof REN_oculto!=='undefined'&&REN_oculto)?1:0);
+  return MESA_fv('pag-total')+'|'+MESA_fv('pag-nome')+'|'+t+'|'+(MESA_pagVer?MESA_pagVer.id+(MESA_pagVer.encerrado_em?'e':''):'')+'|'+(MESA_pagUlt?MESA_pagUlt.length:'-')+'|'+(MESA_pagAbe?MESA_pagAbe.length:'-')+'|'+(MESA_pagFim?MESA_pagFim.length:'-')+'|'+((typeof REN_oculto!=='undefined'&&REN_oculto)?1:0);
 }
 function MESA_pagSaldoTxt(tot, soma){
   if(!(tot>0)) return '—';
@@ -26062,7 +26063,17 @@ function MESA_pagCarrega(forca){
   try{
     sb.from('pagamentos').select('*').is('encerrado_em',null).order('created_at',{ascending:false}).limit(10).then(function(res){ if(res && !res.error){ MESA_pagUlt=res.data||[]; MESA_pagSig=null; } }).catch(function(){});   /* 1.357.0: so os em aberto */
     sb.from('pagamentos').select('id,valor_total,pagamentos').is('encerrado_em',null).then(function(res){ if(res && !res.error){ MESA_pagAbe=res.data||[]; MESA_pagSig=null; } }).catch(function(){});
+    sb.from('pagamentos').select('*').not('encerrado_em','is',null).order('encerrado_em',{ascending:false}).limit(5).then(function(res){ if(res && !res.error){ MESA_pagFim=(res.data||[]).slice(0,5); MESA_pagSig=null; } }).catch(function(){});
   }catch(e){}
+}
+/* 1.430.0: um card so para EM ABERTO e ULTIMOS ENCERRADOS (fim=1: data em que encerrou) */
+function MESA_pagCard(r,i,fim){
+  var nm=String(r.nome||'PAGAMENTO').toUpperCase(), dt=MESA_dt(fim?r.encerrado_em:r.created_at);
+  var t=Number(r.valor_total)||0, so=MESA_pagSoma(r.pagamentos);
+  var _st=MESA_pagSaldoTxt(t,so), l2=(t>0?('TOTAL '+MESA_brl(t)+' · '+(_st==='QUITADO'?_st:'SALDO '+_st)):('LANÇADO '+MESA_brl(so)))+((r.encerrado_em&&!fim)?' · ENCERRADO':'');
+  return '<div onclick="MESA_pagToque('+i+(fim?',1':'')+')" style="background:var(--sf);border:0.5px solid var(--ln2);border-radius:12px;padding:9px 12px;margin-bottom:6px;cursor:pointer;">'
+    +'<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;"><span style="font-size:12px;font-weight:700;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+HIST_esc(nm)+'</span><span style="font-size:10px;color:var(--so);white-space:nowrap;flex:none;">'+dt+'</span></div>'
+    +'<div style="font-size:10px;color:var(--mu);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+l2+'</div></div>';
 }
 function MESA_pagVazio(el){
   var h='<div style="display:flex;justify-content:space-between;align-items:baseline;margin:0 4px 6px;"><span style="font-size:10px;letter-spacing:2px;color:var(--so);font-weight:600;">PAGAMENTOS</span></div>';
@@ -26077,15 +26088,10 @@ function MESA_pagVazio(el){
   }
   h+='<div style="font-size:10px;letter-spacing:2px;color:var(--so);font-weight:600;margin:16px 4px 7px;">PAGAMENTOS EM ABERTO</div>';
   if(MESA_pagUlt && MESA_pagUlt.length){
-    h+=MESA_pagUlt.map(function(r,i){
-      var nm=String(r.nome||'PAGAMENTO').toUpperCase(), dt=MESA_dt(r.created_at);
-      var t=Number(r.valor_total)||0, so=MESA_pagSoma(r.pagamentos);
-      var _st=MESA_pagSaldoTxt(t,so), l2=(t>0?('TOTAL '+MESA_brl(t)+' · '+(_st==='QUITADO'?_st:'SALDO '+_st)):('LANÇADO '+MESA_brl(so)))+(r.encerrado_em?' · ENCERRADO':'');
-      return '<div onclick="MESA_pagToque('+i+')" style="background:var(--sf);border:0.5px solid var(--ln2);border-radius:12px;padding:9px 12px;margin-bottom:6px;cursor:pointer;">'
-        +'<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;"><span style="font-size:12px;font-weight:700;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+HIST_esc(nm)+'</span><span style="font-size:10px;color:var(--so);white-space:nowrap;flex:none;">'+dt+'</span></div>'
-        +'<div style="font-size:10px;color:var(--mu);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+l2+'</div></div>';
-    }).join('');
+    h+=MESA_pagUlt.map(function(r,i){ return MESA_pagCard(r,i,0); }).join('');
   } else h+='<div style="text-align:center;color:var(--mu);font-size:11px;margin-top:10px;">'+(MESA_pagUlt?'Nenhum pagamento em aberto.':'Carregando...')+'</div>';
+  if(MESA_pagFim && MESA_pagFim.length)   /* 1.430.0 (VB 22/12) */
+    h+='<div style="font-size:10px;letter-spacing:2px;color:var(--so);font-weight:600;margin:16px 4px 7px;">ÚLTIMOS ENCERRADOS</div>'+MESA_pagFim.map(function(r,i){ return MESA_pagCard(r,i,1); }).join('');
   el.innerHTML=h;
   MESA_pagCarrega(false);
 }
@@ -26097,8 +26103,8 @@ function MESA_pagIrHist(){
 }
 /* 1.415.5 (VB 26/11: "clicar na operacao da direita ja puxa pro lado esquerdo"): tocar no pagamento em aberto
    carrega a folha da esquerda (o que estava nela e foi mudado e salvo antes, sem pergunta) e a direita vira o RESUMO. */
-function MESA_pagToque(i){
-  var r=MESA_pagUlt&&MESA_pagUlt[i]; if(!r) return;
+function MESA_pagToque(i, fim){
+  var L=fim?MESA_pagFim:MESA_pagUlt, r=L&&L[i]; if(!r) return;
   VB_pagSalvaE(function(){ MESA_pagVer=null; var ant=VB_telaAnterior; HIST_carregarPag(r); VB_telaAnterior=ant; MESA_pagSig=null; MESA_pagPinta(true); });
 }
 function MESA_pagFecha(){ MESA_pagVer=null; MESA_pagPinta(true); }
