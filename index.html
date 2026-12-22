@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.427.0</title>
+<title>VB - v1.427.1</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -12793,12 +12793,24 @@ function REN_repPagsNota(L){
   if(L.length===1) return L[0].n||null;
   return L.map(function(r){ return (REN_repKv(Number(r.v)||0)+' '+(r.n||'')).trim(); }).join(' \u00b7 ');
 }
-function REN_repPagsHtml(L, k){
-  return '<div style="margin-top:3px;">'+L.map(function(r,i){
-    return '<div style="display:flex;justify-content:space-between;align-items:baseline;font-size:11px;margin-top:3px;font-weight:400;">'
-      +'<span style="color:var(--mu);min-width:0;"><span style="display:inline-block;min-width:84px;text-align:right;font-variant-numeric:tabular-nums;">'+HIST_fmtMoeda(Number(r.v)||0)+'</span><span style="display:inline-block;margin:0 6px;">\u00b7</span><span style="display:inline-block;min-width:72px;font-variant-numeric:tabular-nums;">'+(r.d?HIST_fmtData(String(r.d).slice(0,10)):'\u2014')+'</span>'+(r.n?('<span style="font-size:9px;color:var(--mu);margin-left:4px;">'+CLIP_esc(r.n)+'</span>'):'')+'</span>'
-      +'<span onclick="REN_apagaRep(this,'+i+',\''+k+'\')" style="color:var(--mu);font-size:10px;font-weight:700;cursor:pointer;padding:0 4px;flex:none;">\u2715</span></div>';
-  }).join('')+'</div>';
+/* 1.427.1 (VB 22/12 "igualzinho pagamentos"): secao propria, titulo no centro, linhas, e o total embaixo com RESTA / REPASSADO.
+   comX=false: repasse antigo lido da nota (sem data por linha e sem x). */
+function REN_repPagsHtml(L, k, x, b, comX){
+  var falta=REN_repFalta(x,b), venceu=REN_repVenc(x,b)<=REN_hojeISO();
+  var ph=L.map(function(r,i){
+    return '<div style="display:flex;justify-content:space-between;align-items:baseline;font-size:11px;margin-top:3px;">'
+      +'<span style="color:var(--mu);min-width:0;"><span style="display:inline-block;min-width:84px;text-align:right;font-variant-numeric:tabular-nums;">'+HIST_fmtMoeda(Number(r.v)||0)+'</span>'
+      +(r.d?('<span style="display:inline-block;margin:0 6px;">\u00b7</span><span style="display:inline-block;min-width:72px;font-variant-numeric:tabular-nums;">'+HIST_fmtData(String(r.d).slice(0,10))+'</span>'):(comX?'<span style="display:inline-block;margin:0 6px;">\u00b7</span><span style="display:inline-block;min-width:72px;">\u2014</span>':'<span style="display:inline-block;width:6px;"></span>'))
+      +(r.n?('<span style="font-size:9px;color:var(--mu);margin-left:4px;">'+CLIP_esc(r.n)+'</span>'):'')+'</span>'
+      +(comX?('<span onclick="REN_apagaRep(this,'+i+',\''+k+'\')" style="color:var(--mu);font-size:10px;font-weight:700;cursor:pointer;padding:0 4px;flex:none;">\u2715</span>'):'')+'</div>';
+  }).join('');
+  ph+='<div style="border-top:0.5px solid var(--ln3);margin-top:6px;"></div>'
+    +'<div style="display:flex;justify-content:space-between;align-items:baseline;font-size:11px;margin-top:4px;font-weight:700;">'
+    +'<span style="color:var(--tx);">'+HIST_fmtMoeda(REN_repPago(b))+'</span>'
+    +(falta>0?('<span style="color:'+(venceu?'var(--red)':'var(--tx)')+';font-size:10px;">RESTA: '+HIST_fmtMoeda(falta)+(b.repasse_venc?(' \u00b7 AT\u00c9 '+HIST_fmtData(String(b.repasse_venc).slice(0,10)).slice(0,5)):'')+'</span>')
+             :('<span style="color:var(--mu);font-size:10px;">REPASSADO'+((!comX&&b.repassado_em)?(' '+HIST_fmtData(String(b.repassado_em).slice(0,10))):'')+'</span>'))
+    +'</div>';
+  return '<div style="border-top:0.5px solid var(--ln3);margin-top:2px;padding-top:6px;"><div style="font-size:8px;letter-spacing:1px;color:var(--so);font-weight:700;margin-bottom:1px;text-align:center;">REPASSES</div>'+ph+'</div>';
 }
 /* trava de 2 toques num x: vermelho no primeiro, executa no segundo */
 function REN_xTrava(el, msg){
@@ -15254,12 +15266,14 @@ function REN_render(){
     repPend.sort(function(a,b2){ var av=(bx[REN_key(a)].recebido_em||''), bv=(bx[REN_key(b2)].recebido_em||''); return av<bv?-1:1; });
     /* vermelho quer dizer que acabou o prazo, mesma regua dos outros cards.
        Cliente que pagou adiantado nao deixa o repasse vencido. */
-    var repTot=0, _hjR=REN_hojeISO(), repRed=false;
+    var repTot=0, _hjR=REN_hojeISO(), repVcd=0;
     repPend.forEach(function(x){
       repTot+=REN_repFalta(x, bx[REN_key(x)]);
-      var _v=REN_repVenc(x, bx[REN_key(x)]); if(_v && _v<=_hjR) repRed=true;
+      var _v=REN_repVenc(x, bx[REN_key(x)]); if(_v && _v<=_hjR) repVcd+=REN_repFalta(x, bx[REN_key(x)]);
     });
-    hh+=secHdr('A REPASSAR \u00b7 '+repPend.length, HIST_fmtMoeda(repTot), repRed);
+    /* 1.427.1 (VB 22/12): total em cinza e, entre parenteses, so o VENCIDO em vermelho. Tudo vencido = total vermelho, sem repetir. */
+    var _tdV=(repVcd>0 && repTot-repVcd<0.005);
+    hh+=secHdr('A REPASSAR \u00b7 '+repPend.length, _tdV?HIST_fmtMoeda(repTot):('<span style="color:var(--mu);">'+HIST_fmtMoeda(repTot)+'</span>'+(repVcd>0?(' <span style="color:var(--red);">('+HIST_fmtMoeda(repVcd)+')</span>'):'')), _tdV);
     /* AGRUPADO POR SOCIO (v1.300.4). Esta pilha so esvazia quando o VB paga o socio, entao ela
        cresce sozinha no topo da tela que ele mais abre. Agrupar encolhe a lista mostrando, nao
        escondendo: a pergunta e "quanto devo a cada um", e o pagamento tambem sai junto -- o
@@ -15538,7 +15552,7 @@ function REN_ficha(k, exp){
   (function(){ var _nt=REN_notaDe(x); if(_nt) hh+='<div style="display:grid;grid-template-columns:1fr;">'+bloco(REN_rotNota(x.tab), CLIP_esc(_nt))+'</div>'; })();
   if(b) hh+='<div style="display:grid;grid-template-columns:1fr 1.4fr;gap:2px 10px;">'+bloco('RECEBIDO',HIST_fmtMoeda(Number(b.valor_recebido)||0)+(Number(b.valor_recebido)!==Number(x.valor)?('<div style="font-size:9px;color:var(--mu);font-weight:600;margin-top:1px;">'+REN_termo(x.tab)+' '+HIST_fmtMoeda(x.valor)+'</div>'):''),false,!b.nota)+(b.nota?bloco('NOTA',CLIP_esc(b.nota)):'')+'</div>';
   /* REPASSE e SOCIO dividem uma linha: eram dois blocos de largura cheia e a ficha crescia demais */
-  var _bRep='', _bSoc='', _bVb='';
+  var _bRep='', _bSoc='', _bVb='', _secRep='';
   if(b){
     var _rv=REN_repDe(x, b);
     if(_rv>0||b.repassado_em){
@@ -15554,6 +15568,8 @@ function REN_ficha(k, exp){
       /* 1.427.0: com a lista gravada ela manda (2+ repasses, ou parcial, como em PAGAMENTOS); nota antiga segue como era */
       var _rPg=REN_repPags(b); if(_rPg && _rPg.length<2 && b.repassado_em) _rPg=null;
       var _rLis=_rPg?null:REN_repNotaLista(b.repasse_nota);
+      if(_rPg) _secRep=REN_repPagsHtml(_rPg,k,x,b,true);
+      else if(_rLis && REN_repPago(b)>0){ var _rBs=REN_repPagsBase(b); if(_rBs.length>1) _secRep=REN_repPagsHtml(_rBs,k,x,b,false); }
       var _rnt=(b.repasse_nota && !_rLis && !_rPg)?('<span style="color:var(--mu);font-weight:600;"> ('+CLIP_esc(b.repasse_nota)+')</span>'):'';
       /* a segunda linha usa a MESMA fonte e o mesmo peso da primeira, so um degrau de cor --
          o combinado nao se repete aqui porque ele ja esta no bloco do socio, logo ao lado. */
@@ -15562,7 +15578,7 @@ function REN_ficha(k, exp){
         : (_rpg>0
             ? ('PAGO: '+HIST_fmtMoeda(_rpg)+_rnt+' \u00b7 RESTA: '+HIST_fmtMoeda(_rft))   /* v1.309.3: nota colada no PAGO, que e o que ela descreve */
             : ('PENDENTE \u00b7 '+HIST_fmtMoeda(_rv)+_rnt));
-      _bRep='<div style="margin-bottom:4px;min-width:0;"><div style="font-size:8px;letter-spacing:1px;color:var(--so);font-weight:700;">REPASSE</div><div style="font-size:12px;font-weight:600;margin-top:1px;color:'+((b.repassado_em || REN_repVenc(x,b)>REN_hojeISO())?'var(--tx)':'var(--red)')+';">'+_rtx+'</div>'+((!b.repassado_em && b.repasse_venc)?('<div style="font-size:10px;color:var(--mu2);font-weight:600;margin-top:1px;">REPASSAR AT\u00c9 '+HIST_fmtData(b.repasse_venc)+'</div>'):'')+(_rPg?REN_repPagsHtml(_rPg,k):'')+(_rLis?REN_repNotaHtml(_rLis, (b.repassado_em?(_rpg>0?_rpg:(Number(b.repasse_valor)||_rv)):_rpg)):'')+'</div>';
+      _bRep='<div style="margin-bottom:4px;min-width:0;"><div style="font-size:8px;letter-spacing:1px;color:var(--so);font-weight:700;">REPASSE</div><div style="font-size:12px;font-weight:600;margin-top:1px;color:'+((b.repassado_em || REN_repVenc(x,b)>REN_hojeISO())?'var(--tx)':'var(--red)')+';">'+_rtx+'</div>'+((!b.repassado_em && b.repasse_venc)?('<div style="font-size:10px;color:var(--mu2);font-weight:600;margin-top:1px;">REPASSAR AT\u00c9 '+HIST_fmtData(b.repasse_venc)+'</div>'):'')+(_rLis?REN_repNotaHtml(_rLis, (b.repassado_em?(_rpg>0?_rpg:(Number(b.repasse_valor)||_rv)):_rpg)):'')+'</div>';
     }
   }
   if(oi){
@@ -15652,7 +15668,7 @@ function REN_ficha(k, exp){
       if(_txt) hh+='<div style="margin:0 0 6px;font-size:9px;letter-spacing:1px;color:var(--so);font-weight:600;">'+_txt+'</div>';
     }
   }
-  if(_bRep) hh+=_bRep;
+  if(_bRep && !_secRep) hh+=_bRep;   /* 1.427.1: com a secao REPASSES o bloco de cima repetiria os numeros */
   (function(){
     var pb=REN_prevProblema(x.tab, x.opId, oi);
     if(!pb) return;
@@ -15675,6 +15691,7 @@ function REN_ficha(k, exp){
       +'</div>';
     hh+='<div style="border-top:0.5px solid var(--ln3);margin-top:2px;padding-top:6px;"><div style="font-size:8px;letter-spacing:1px;color:var(--so);font-weight:700;margin-bottom:1px;text-align:center;">PAGAMENTOS</div>'+ph+'</div>';
   })();
+  if(_secRep) hh+=_secRep;
   hh+='<div style="border-top:0.5px solid var(--ln3);margin-top:2px;padding-top:6px;">';
   hh+='<div style="font-size:8px;letter-spacing:1px;color:var(--so);font-weight:700;margin-bottom:1px;text-align:center;">'+REN_termo(x.tab,true,true)+' DA OPERA\u00c7\u00c3O</div>'+tl+'</div>';
   var _rvB=b?REN_repFalta(x, b):0;
