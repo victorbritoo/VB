@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.426.2</title>
+<title>VB - v1.427.0</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -12769,6 +12769,63 @@ function REN_repPago(b){ return b?(Math.round((Number(b.repasse_pago)||0)*100)/1
 /* 1.426.0 (VB 22/12): data do repasse. Padrao = vencimento da parcela; parcela_baixas.repasse_venc muda so naquela parcela
    (ex.: cliente paga em 10 dias, repasse combinado para 30). O vermelho do repasse segue essa data. */
 function REN_repVenc(x, b){ return String((b&&b.repasse_venc)||(x&&x.venc)||'').slice(0,10); }
+/* 1.427.0 (VB 22/12): os repasses da parcela viram lista igual a PAGAMENTOS (valor, data, nota, x).
+   parcela_baixas.repasse_pags = [{v,d,n}]. So vale se a soma bater com repasse_pago; senao (repasse antigo, ou gravado por
+   versao velha do app) devolve null e a tela mostra a nota como antes. */
+function REN_repPags(b){
+  var L=b&&b.repasse_pags; if(typeof L==='string'){ try{ L=JSON.parse(L); }catch(e){ L=null; } }
+  if(!Array.isArray(L)||!L.length) return null;
+  var s=0; L.forEach(function(r){ s+=Number(r&&r.v)||0; });
+  return Math.abs(s-REN_repPago(b))<0.01 ? L : null;
+}
+function REN_repKv(n){ n=Math.round(n*100)/100; return (Math.round(n)%100===0)?VB_kFmt(n):n.toLocaleString('pt-BR',{maximumFractionDigits:2}); }
+/* lista de partida para somar um repasse novo: a gravada, ou a montada da nota antiga (sem data, que nunca foi guardada) */
+function REN_repPagsBase(b){
+  var L=REN_repPags(b); if(L) return L.slice();
+  var pg=REN_repPago(b); if(!(pg>0)) return [];
+  var n=String(b.repasse_nota||'').trim(), P=REN_repNotaLista(n);
+  if(P && P.every(function(r){return r.v!=null;}) && Math.abs(P.reduce(function(a,r){return a+r.v;},0)-pg)<0.01)
+    return P.map(function(r){ return {v:r.v,d:null,n:r.tx||''}; });
+  return [{v:pg,d:null,n:n}];
+}
+function REN_repPagsNota(L){
+  if(!L.length) return null;
+  if(L.length===1) return L[0].n||null;
+  return L.map(function(r){ return (REN_repKv(Number(r.v)||0)+' '+(r.n||'')).trim(); }).join(' \u00b7 ');
+}
+function REN_repPagsHtml(L, k){
+  return '<div style="margin-top:3px;">'+L.map(function(r,i){
+    return '<div style="display:flex;justify-content:space-between;align-items:baseline;font-size:11px;margin-top:3px;font-weight:400;">'
+      +'<span style="color:var(--mu);min-width:0;"><span style="display:inline-block;min-width:84px;text-align:right;font-variant-numeric:tabular-nums;">'+HIST_fmtMoeda(Number(r.v)||0)+'</span><span style="display:inline-block;margin:0 6px;">\u00b7</span><span style="display:inline-block;min-width:72px;font-variant-numeric:tabular-nums;">'+(r.d?HIST_fmtData(String(r.d).slice(0,10)):'\u2014')+'</span>'+(r.n?('<span style="font-size:9px;color:var(--mu);margin-left:4px;">'+CLIP_esc(r.n)+'</span>'):'')+'</span>'
+      +'<span onclick="REN_apagaRep(this,'+i+',\''+k+'\')" style="color:var(--mu);font-size:10px;font-weight:700;cursor:pointer;padding:0 4px;flex:none;">\u2715</span></div>';
+  }).join('')+'</div>';
+}
+/* trava de 2 toques num x: vermelho no primeiro, executa no segundo */
+function REN_xTrava(el, msg){
+  if(VB_podeExec(el)) return true;
+  VB_toast(msg);
+  if(el){ el.dataset.armed='1'; el.style.color='var(--red)';
+    setTimeout(function(){ try{ if(el&&el.dataset.armed==='1'){ el.dataset.armed=''; VB_desarma(el); } }catch(e){} },2500); }
+  return false;
+}
+function REN_apagaRep(el, i, k){
+  var x=REN_cache&&REN_cache.map[k]; if(!x) return;
+  var b=REN_cache.bx[k]; if(!b) return;
+  var L=REN_repPags(b); if(!L||!L[i]) return;
+  if(!REN_xTrava(el,'Toque de novo para apagar este repasse.')) return;
+  var r=L[i], N=L.filter(function(_,j){ return j!==i; }), s=0;
+  N.forEach(function(q){ s+=Number(q.v)||0; }); s=Math.round(s*100)/100;
+  var upd={repasse_pago:(s>0?s:null), repasse_pags:(N.length?N:null), repasse_nota:REN_repPagsNota(N)};
+  if(s < REN_repDe(x,b)-0.005) upd.repassado_em=null;
+  /* so grava se o valor pago ainda e o que esta na tela (outro aparelho pode ter mexido) */
+  sb.from('parcela_baixas').update(upd).eq('id', b.id).eq('repasse_pago', b.repasse_pago).select().then(function(res){
+    if(res.error){ VB_erro(res.error.message,'N\u00e3o apagou. Tente de novo.'); return; }
+    if(!res.data||!res.data.length){ VB_toast('Este repasse mudou em outro aparelho. Atualizei a tela.'); REN_fichaVoltar=k; REN_abrir(); return; }
+    try{ VB_log('RECEB\u00cdVEIS','apagou repasse', x.cliente, REN_rotVenc(x)+(REN_socioLog(x)?(' \u00b7 '+REN_socioLog(x)):'')+' \u00b7 '+HIST_fmtMoeda(Number(r.v)||0)+(r.d?(' \u00b7 '+HIST_fmtData(String(r.d).slice(0,10))):'')+(r.n?(' \u00b7 '+r.n):'')); }catch(e){}
+    VB_toast('Repasse apagado.');
+    REN_fichaVoltar=k; REN_abrir();
+  }).catch(function(e){ VB_toast('Sem conex\u00e3o \u2014 nada gravado.'); });
+}
 function REN_repVencEd(k){
   var x=REN_cache&&REN_cache.map[k]; if(!x) return;
   var b=REN_cache.bx[k]; if(!b) return;
@@ -15494,8 +15551,10 @@ function REN_ficha(k, exp){
          No PARCIAL ela cola no valor PAGO, que e a que ela descreve. */
       /* 1.425.0 (VB 22/12): nota com 2+ partes separadas por "·" vira LISTA, um repasse por linha (valor | forma),
          com conferencia no fim (FECHA / FALTA / SOBRA). Nota de uma parte so continua entre parenteses. */
-      var _rLis=REN_repNotaLista(b.repasse_nota);
-      var _rnt=(b.repasse_nota && !_rLis)?('<span style="color:var(--mu);font-weight:600;"> ('+CLIP_esc(b.repasse_nota)+')</span>'):'';
+      /* 1.427.0: com a lista gravada ela manda (2+ repasses, ou parcial, como em PAGAMENTOS); nota antiga segue como era */
+      var _rPg=REN_repPags(b); if(_rPg && _rPg.length<2 && b.repassado_em) _rPg=null;
+      var _rLis=_rPg?null:REN_repNotaLista(b.repasse_nota);
+      var _rnt=(b.repasse_nota && !_rLis && !_rPg)?('<span style="color:var(--mu);font-weight:600;"> ('+CLIP_esc(b.repasse_nota)+')</span>'):'';
       /* a segunda linha usa a MESMA fonte e o mesmo peso da primeira, so um degrau de cor --
          o combinado nao se repete aqui porque ele ja esta no bloco do socio, logo ao lado. */
       var _rtx=b.repassado_em
@@ -15503,7 +15562,7 @@ function REN_ficha(k, exp){
         : (_rpg>0
             ? ('PAGO: '+HIST_fmtMoeda(_rpg)+_rnt+' \u00b7 RESTA: '+HIST_fmtMoeda(_rft))   /* v1.309.3: nota colada no PAGO, que e o que ela descreve */
             : ('PENDENTE \u00b7 '+HIST_fmtMoeda(_rv)+_rnt));
-      _bRep='<div style="margin-bottom:4px;min-width:0;"><div style="font-size:8px;letter-spacing:1px;color:var(--so);font-weight:700;">REPASSE</div><div style="font-size:12px;font-weight:600;margin-top:1px;color:'+((b.repassado_em || REN_repVenc(x,b)>REN_hojeISO())?'var(--tx)':'var(--red)')+';">'+_rtx+'</div>'+((!b.repassado_em && b.repasse_venc)?('<div style="font-size:10px;color:var(--mu2);font-weight:600;margin-top:1px;">REPASSAR AT\u00c9 '+HIST_fmtData(b.repasse_venc)+'</div>'):'')+(_rLis?REN_repNotaHtml(_rLis, (b.repassado_em?(_rpg>0?_rpg:(Number(b.repasse_valor)||_rv)):_rpg)):'')+'</div>';
+      _bRep='<div style="margin-bottom:4px;min-width:0;"><div style="font-size:8px;letter-spacing:1px;color:var(--so);font-weight:700;">REPASSE</div><div style="font-size:12px;font-weight:600;margin-top:1px;color:'+((b.repassado_em || REN_repVenc(x,b)>REN_hojeISO())?'var(--tx)':'var(--red)')+';">'+_rtx+'</div>'+((!b.repassado_em && b.repasse_venc)?('<div style="font-size:10px;color:var(--mu2);font-weight:600;margin-top:1px;">REPASSAR AT\u00c9 '+HIST_fmtData(b.repasse_venc)+'</div>'):'')+(_rPg?REN_repPagsHtml(_rPg,k):'')+(_rLis?REN_repNotaHtml(_rLis, (b.repassado_em?(_rpg>0?_rpg:(Number(b.repasse_valor)||_rv)):_rpg)):'')+'</div>';
     }
   }
   if(oi){
@@ -15626,7 +15685,8 @@ function REN_ficha(k, exp){
   /* 1.426.1 (VB 22/12: "muito escondido e perto do dar baixa"): a data do repasse muda por este botao, so enquanto ha repasse a fazer */
   if(_pend) hh+='<button onclick="document.getElementById(\'ren-ficha-ov\').style.display=\'none\';REN_repVencEd(\''+k+'\');" style="'+BTN_S+'">DATA DO REPASSE \u00b7 '+(b.repasse_venc?'AT\u00c9 ':'')+HIST_fmtData(REN_repVenc(x,b)).slice(0,5)+'</button>';
   if(b) hh+='<button onclick="document.getElementById(\'ren-ficha-ov\').style.display=\'none\';REN_editRec(\''+k+'\');" style="'+(_pend?BTN_S:BTN_P)+'">EDITAR RECEBIMENTO</button>';
-  if(b&&b.repassado_em) hh+='<button onclick="document.getElementById(\'ren-ficha-ov\').style.display=\'none\';REN_repassar(\''+k+'\');" style="'+BTN_S+'">EDITAR REPASSE</button>';
+  /* com 2+ repasses na lista a correcao e no x de cada um: editar o total deixaria a lista sem bater */
+  if(b&&b.repassado_em&&!((REN_repPags(b)||[]).length>1)) hh+='<button onclick="document.getElementById(\'ren-ficha-ov\').style.display=\'none\';REN_repassar(\''+k+'\');" style="'+BTN_S+'">EDITAR REPASSE</button>';
   if(b) hh+='<button onclick="REN_desfazFicha(this,\''+k+'\')" style="'+BTN_S+'color:var(--tx);">DESFAZER BAIXA</button>';
   if(b) hh+='<button onclick="REN_extrato(\''+k+'\')" style="'+BTN_S+'">EXTRATO</button>';   /* v1.300.102: a foto do COBRAR com esta parcela ja paga */
   else hh+='<button onclick="document.getElementById(\'ren-ficha-ov\').style.display=\'none\';REN_editBaixa(\''+k+'\');" style="'+BTN_P+'">DAR BAIXA</button>';
@@ -16287,14 +16347,12 @@ function REN_salvaRepasse(k){
   /* v1.309.3: varios pagamentos parciais -- a nota ACUMULA com o valor de cada um na frente
      ("8K PIX AMIGO TIGUAN · 2K CASH"). Antes o pagamento novo apagava a nota do anterior.
      Editar repasse ja quitado continua gravando a nota como foi digitada. */
-  var _ntG=nt;
-  if(!b.repassado_em && REN_repPago(b)>0){
-    var _kv=function(n){ n=Math.round(n*100)/100; return (Math.round(n)%100===0)?VB_kFmt(n):n.toLocaleString('pt-BR',{maximumFractionDigits:2}); };
-    var _ant=String(b.repasse_nota||'').trim();
-    var _segA=_ant ? (/^\u2212?[\d.,]+K?\s/.test(_ant) ? _ant : (_kv(REN_repPago(b))+' '+_ant)) : _kv(REN_repPago(b));
-    _ntG=_segA+' \u00b7 '+_kv(v)+(nt?(' '+nt):'');
-  }
-  var _upd={repasse_pago:_novo, repassado_em:(_quita?ts:null), repasse_nota:(_ntG||null)};
+  var _ntG=nt, _pgs=null;
+  if(!b.repassado_em){
+    _pgs=REN_repPagsBase(b); _pgs.push({v:v,d:d,n:nt});
+    _ntG=REN_repPagsNota(_pgs);
+  } else if(!REN_repNotaLista(nt)) _pgs=[{v:v,d:d,n:nt}];
+  var _upd={repasse_pago:_novo, repassado_em:(_quita?ts:null), repasse_nota:(_ntG||null), repasse_pags:_pgs};
   /* combinado que so existia calculado vira numero gravado no primeiro pagamento, senao a
      divida mudaria de tamanho sozinha quando o rateio da operacao envelhecesse. */
   if(!(Number(b.repasse_valor)>0) && _dev>0) _upd.repasse_valor=_dev;
@@ -16316,7 +16374,7 @@ function REN_desfazRepasse(btn, k){
       setTimeout(function(){ try{ if(btn&&btn.dataset.armed==='1'){ btn.dataset.armed=''; btn.textContent='DESFAZER REPASSE'; VB_desarma(btn); } }catch(e){} },2500); }
     return;
   }
-  sb.from('parcela_baixas').update({repassado_em:null, repasse_pago:null}).eq('id', b.id).then(function(res){
+  sb.from('parcela_baixas').update({repassado_em:null, repasse_pago:null, repasse_pags:null}).eq('id', b.id).then(function(res){
     if(res.error){ VB_erro(res.error.message); return; }
     VB_toast('Repasse desfeito.');
     var bo=document.getElementById('ren-baixa-ov'); if(bo) bo.style.display='none';
@@ -16393,6 +16451,7 @@ function REN_fechaParcela(x, total, dataISO, nota){
   var _ad=REN_adiDe(x);
   if(_ad && _oi){ var _av=Math.round((Number(_ad.valor)||0)*100)/100, _dv=Number(_pay.repasse_valor)||0;
     _pay.repasse_pago=_av; _pay.repasse_nota=('ADIANTADO '+String(_ad.data||'').slice(8,10)+'/'+String(_ad.data||'').slice(5,7)+(_ad.nota?(' '+_ad.nota):'')).trim();
+    if(_av>0) _pay.repasse_pags=[{v:_av,d:(String(_ad.data||'').slice(0,10)||null),n:_pay.repasse_nota}];
     if(_av>=_dv-0.005) _pay.repassado_em=String(_ad.data).slice(0,10)+'T12:00:00.000Z'; }
   sb.from('parcela_baixas').insert(_pay).select().then(function(res){
     if(res.error){ VB_toast(String(res.error.code)==='23505'?'Parcela j\u00e1 baixada.':('Erro: '+res.error.message)); return; }
@@ -16405,15 +16464,8 @@ function REN_fechaParcela(x, total, dataISO, nota){
 function REN_apagaPag(el, pagId, k){
   var x=REN_cache&&REN_cache.map[k]; if(!x) return;
   var b=REN_cache.bx[k];
-  /* mesmo gatilho de antes -- so arma quando ha repasse pago -- trocando a caixa do sistema
-     pelo gesto do app. Num x nao cabe "TOQUE DE NOVO", entao ele fica vermelho, igual ao x
-     das parcelas da compra. */
-  if(b&&b.repassado_em&&!VB_podeExec(el)){
-    VB_toast('Toque de novo para desfazer a baixa e o repasse.');
-    if(el){ el.dataset.armed='1'; el.style.color='var(--red)';
-      setTimeout(function(){ try{ if(el&&el.dataset.armed==='1'){ el.dataset.armed=''; VB_desarma(el); } }catch(e){} },2500); }
-    return;
-  }
+  /* 1.427.0 (VB 22/12): todo x pede 2 toques; antes so pedia com repasse ja pago */
+  if(!REN_xTrava(el,(b&&b.repassado_em)?'Toque de novo para desfazer a baixa e o repasse.':'Toque de novo para apagar este pagamento.')) return;
   var _pgA=null; try{ _pgA=(REN_pagsDe(x)||[]).filter(function(p){ return String(p.id)===String(pagId); })[0]||null; }catch(e){}
   sb.from('parcela_pagamentos').delete().eq('id', pagId).then(function(r1){
     if(r1.error){ VB_erro(r1.error.message,'N\u00e3o apagou. Tente de novo.'); return; }
