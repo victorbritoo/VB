@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.428.0</title>
+<title>VB - v1.429.0</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -11842,6 +11842,26 @@ function CLIP_diaUtil(iso){
   while(d.getDay()===0 || d.getDay()===6) d.setDate(d.getDate()+1);
   return d.toISOString().slice(0,10);
 }
+/* 1.429.0 (VB 22/12: "quantos relogios eu comprei dele"): pecas compradas do cliente. Casa DE QUEM COMPREI com o nome ou o apelido
+   do cadastro (apelido so se for unico) e a peca que entrou em TROCA pela venda dele. Consignado do proprio cliente nao e compra. */
+function CLIP_comprados(mer, alvo, alvoId, vendaIds){
+  var nm={}; nm[VB_cliNorm(alvo)]=1;
+  var base=VB_cliBase||[], eu=null;
+  if(alvoId) eu=base.find(function(c){ return String(c.id)===String(alvoId); })||null;
+  if(eu){
+    nm[VB_cliNorm(eu.nome)]=1;
+    var ap=VB_cliNorm(eu.apelido);
+    if(ap && !base.some(function(c){ return c!==eu && (VB_cliNorm(c.nome)===ap || VB_cliNorm(c.apelido)===ap); })) nm[ap]=1;
+  }
+  delete nm[''];
+  return (mer||[]).filter(function(m){
+    if(m.venda_troca_id!=null) return !!vendaIds[String(m.venda_troca_id)];
+    var f=String(m.fornecedor||''), i=f.lastIndexOf('\u00b7');
+    if(f.indexOf('\u2014')>=0 && i>=0) f=f.slice(i+1);   /* TROCA \u2014 modelo \u00b7 nome */
+    if(!nm[VB_cliNorm(f)]) return false;
+    return !(nm[VB_cliNorm(m.socio)] && VB_consigVen(m.socio, m.valor_socio, m.custo));
+  }).sort(function(a,b){ var x=String(a.data_compra||a.created_at||''), y=String(b.data_compra||b.created_at||''); return x<y?1:(x>y?-1:0); });
+}
 function CLIP_abrir(nome, cliId, voltarK){
   var alvo=String(nome||'').trim().toUpperCase(); if(!alvo) return;
   var alvoId=(cliId!=null)?String(cliId):null;
@@ -11865,7 +11885,9 @@ function CLIP_abrir(nome, cliId, voltarK){
     sb.from('parcela_baixas').select('op_tab,op_id,parcela_idx,venc,recebido_em,valor_recebido').limit(20000),
     sb.from('parcela_pagamentos').select('op_tab,op_id,parcela_idx,valor').limit(20000),
     sb.from('financiamentos_hist').select('id,cliente,cliente_id,descricao,nome,valor_financiado,valor_total,valor_parcela,qtd_parcelas,taxa,data_inicio,data_operacao,created_at,tem_investidor,investidor_parcela,vb_parcela,simulacao').limit(10000),
-    sb.from('contas_receber').select('*').limit(20000)   /* v1.316.0: entrada manual no panorama */
+    sb.from('contas_receber').select('*').limit(20000),   /* v1.316.0: entrada manual no panorama */
+    sb.from('mercadorias').select('id,descricao,fornecedor,custo,data_compra,created_at,status,data_venda,baixa_nota,socio,valor_socio,venda_troca_id').limit(10000),   /* 1.429.0: relogios comprados dele */
+    new Promise(function(ok){ VB_cliCarregar(function(){ ok(null); }); })   /* apelidos para casar DE QUEM COMPREI */
   ]).then(function(res){
     function key(s){ return String(s||'').trim().toUpperCase(); }
     var casa=function(r,nm){ if(alvoId && r.cliente_id!=null){ return String(r.cliente_id)===alvoId; } return key(nm)===alvo; };
@@ -12046,7 +12068,21 @@ function CLIP_abrir(nome, cliId, voltarK){
       innV+='<div style="border-top:0.5px solid var(--ln3);margin-top:7px;"></div>'+ln('<b>Vendido</b>', HIST_fmtMoeda(venTot))
         +ln('<b>'+(_difV?'Lucro VB':'Lucro')+'</b>', HIST_fmtMoeda(venLuc))
         +(_difV?ln('Lucro total', HIST_fmtMoeda(venLucT)):'');
-      hh+=bl('REL\u00d3GIOS \u00b7 '+venL.length, innV, HIST_fmtMoeda(venTot), venL.length);
+      hh+=bl('REL\u00d3GIOS VENDIDOS \u00b7 '+venL.length, innV, HIST_fmtMoeda(venTot), venL.length);
+    }
+    // RELÓGIOS COMPRADOS (1.429.0)
+    var _vIds={}; ven.forEach(function(v){ _vIds[String(v.id)]=1; });
+    var cmp=CLIP_comprados((res[7]&&res[7].data)||[], alvo, alvoId, _vIds);
+    if(cmp.length){
+      var innM='', cmpTot=0;
+      cmp.forEach(function(m){
+        var cst=Number(m.custo)||0, dcp=String(m.data_compra||m.created_at||'').slice(0,10); cmpTot+=cst;
+        var st=(m.status==='estoque')?'EM ESTOQUE':((/^DEVOLVID/i.test(String(m.baixa_nota||''))?'DEVOLVIDO':'VENDIDO')+(m.data_venda?(' '+fdt(String(m.data_venda).slice(0,10))):''));
+        innM+=ln((dcp?fdt(dcp)+' \u00b7 ':'')+CLIP_esc(REN_rotCurto(m.descricao||'REL\u00d3GIO')), cst>0?HIST_fmtMoeda(cst):'\u2014')
+          +'<div class="vb-det" style="text-align:right;">'+(m.venda_troca_id!=null?'TROCA \u00b7 ':'')+st+'</div>';
+      });
+      innM+='<div style="border-top:0.5px solid var(--ln3);margin-top:7px;"></div>'+ln('<b>Comprado</b>', HIST_fmtMoeda(cmpTot));
+      hh+=bl('REL\u00d3GIOS COMPRADOS \u00b7 '+cmp.length, innM, HIST_fmtMoeda(cmpTot), cmp.length);
     }
     // ANTECIPAÇÕES
     if(antL.length){
