@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.427.3</title>
+<title>VB - v1.428.0</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -19073,6 +19073,29 @@ function MER_baixaAviso(merId){
     +'<div style="font-size:10px;color:var(--mu);margin-top:2px;text-transform:uppercase;">'+CLIP_esc(itens.join(' \u00b7 '))+'</div>'
     +'</div>';
 }
+/* 1.428.0 (VB 22/12: "se eu der baixa manual quero que bote pro dono pagar em algum canto"): peca consignada (100% do dono) com gasto --
+   a baixa manual lanca o gasto como ENTRADA MANUAL do dono. Sociedade parcial ou sem socio: segue so o aviso. */
+function MER_baixaCobra(merId){
+  var m=(MER_rows||[]).find(function(x){ return String(x.id)===String(merId); });
+  if(!m || !VB_consigVen(m.socio, m.valor_socio, m.custo)) return null;
+  var t=MER_gastoTotal(merId,false); if(!(t>0)) return null;
+  var ds=MER_gastosDe(merId).filter(function(g){ return Number(g.valor)>0; }).map(function(g){ return String(g.descricao||'GASTO').trim().toUpperCase(); });
+  return {dono:String(m.socio).trim().toUpperCase(), valor:t, desc:(ds.join(' + ')+' \u00b7 '+String(m.descricao||'').replace(/\s*SN:.*$/i,'').trim()).toUpperCase()};
+}
+function MER_uuid(){
+  try{ if(window.crypto && crypto.randomUUID) return crypto.randomUUID(); }catch(e){}
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(ch){ var r=Math.random()*16|0; return (ch==='x'?r:((r&0x3)|0x8)).toString(16); });
+}
+function MER_baixaCobraHtml(c){
+  if(!c) return '';
+  var IN='width:100%;box-sizing:border-box;min-width:0;height:42px;padding:10px 8px;border:0.5px solid var(--ln3);border-radius:10px;background:var(--sf2);color:var(--tx);font-size:14px;text-align:center;font-family:-apple-system,sans-serif;';
+  var RT='font-size:8px;letter-spacing:1px;color:var(--so);font-weight:700;margin-bottom:3px;text-align:center;';
+  return '<div style="text-align:center;font-size:12px;color:var(--mu);margin-bottom:8px;">COBRAR DE '+CLIP_esc(c.dono)+'</div>'
+    +'<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:12px;">'
+    +'<div><div style="'+RT+'">VALOR</div><input id="mer-baixa-cv" data-selall inputmode="decimal" oninput="REC_maskVal(this)" value="'+MER_fmtBR(c.valor)+'" style="'+IN+'"></div>'
+    +'<div><div style="'+RT+'">VENCIMENTO</div><input id="mer-baixa-cd" type="date" autocomplete="off" value="'+REN_hojeISO()+'" style="-webkit-appearance:none;appearance:none;display:block;'+IN+'"></div>'
+    +'</div>';
+}
 function MER_baixaSheet(merId){
   var ov=document.getElementById('mer-baixa-overlay');
   if(!ov){
@@ -19082,12 +19105,16 @@ function MER_baixaSheet(merId){
     document.body.appendChild(ov);
   }
   var bs='display:block;width:100%;padding:9px;border-radius:12px;font-size:11px;letter-spacing:2px;font-weight:600;cursor:pointer;font-family:-apple-system,\'Helvetica Neue\',sans-serif;text-align:center;';
+  var _cb=null; try{ _cb=MER_baixaCobra(merId); }catch(e){}
   ov.innerHTML='<div style="width:100%;max-width:460px;background:var(--bg);border-radius:18px 18px 0 0;padding:20px 16px calc(16px + env(safe-area-inset-bottom,0px));font-family:-apple-system,\'Helvetica Neue\',sans-serif;-webkit-text-size-adjust:100%;">'
     +'<div style="text-align:center;font-size:11px;letter-spacing:2px;color:var(--tx);font-weight:600;margin-bottom:10px;">BAIXA MANUAL</div>'
     +'<div style="font-size:9px;letter-spacing:2px;color:var(--mu2);font-weight:500;margin-bottom:4px;text-align:center;">NOTA DA SA\u00cdDA (OPCIONAL)</div>'
     +'<textarea id="mer-baixa-nota" rows="2" placeholder="DEVOLVIDO AO DONO \u00b7 TROCA NO NEG\u00d3CIO X" style="width:100%;border:0.5px solid var(--ln);border-radius:12px;background:var(--sf);outline:none;font-size:13px;color:var(--tx);padding:10px 12px;text-align:center;font-family:-apple-system,sans-serif;text-transform:uppercase;resize:none;margin-bottom:12px;box-sizing:border-box;"></textarea>'
     +MER_baixaAviso(merId)
-    +'<button onclick="MER_baixaExec(\''+merId+'\')" style="'+bs+'border:none;background:var(--acc);color:var(--acc-tx);margin-bottom:8px;">DAR BAIXA</button>'
+    +MER_baixaCobraHtml(_cb)
+    +(_cb?('<button onclick="MER_baixaExec(\''+merId+'\',1)" style="'+bs+'border:none;background:var(--acc);color:var(--acc-tx);margin-bottom:8px;">DAR BAIXA E COBRAR</button>'
+          +'<button onclick="MER_baixaExec(\''+merId+'\')" style="'+bs+'border:0.5px solid var(--ln3);background:var(--sf2);color:var(--tx);margin-bottom:8px;">DAR BAIXA SEM COBRAR</button>')
+         :('<button onclick="MER_baixaExec(\''+merId+'\')" style="'+bs+'border:none;background:var(--acc);color:var(--acc-tx);margin-bottom:8px;">DAR BAIXA</button>'))
     +'<button onclick="document.getElementById(\'mer-baixa-overlay\').style.display=\'none\'" style="'+bs+'border:0.5px dashed var(--ln0);background:transparent;color:var(--mu);">CANCELAR</button>'
     +'</div>';
   ov.style.display='flex';
@@ -19100,15 +19127,30 @@ function MER_baixaSheet(merId){
     }); }catch(e){}
   }
 }
-function MER_baixaExec(merId){
+function MER_baixaExec(merId, cobrar){
+  var _c=null;
+  if(cobrar){
+    _c=MER_baixaCobra(merId); if(!_c) return;
+    var _cv=REN_num((document.getElementById('mer-baixa-cv')||{}).value), _cd=String((document.getElementById('mer-baixa-cd')||{}).value||'').slice(0,10);
+    if(!(_cv>0)){ VB_toast('Preencha o valor.'); return; }
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(_cd)){ VB_toast('Preencha o vencimento.'); return; }
+    _c.valor=_cv; _c.venc=_cd;
+  }
+  if(!VB_gravando('MER_baixaExec')) return;
   var ov=document.getElementById('mer-baixa-overlay'); if(ov) ov.style.display='none';
   var nota=((document.getElementById('mer-baixa-nota')||{}).value||'').trim().toUpperCase()||null;
   var hoje=(function(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);})();
   sb.from('mercadorias').update({status:'vendida', data_venda:hoje, baixa_em:VB_carimbo(), baixa_nota:nota}).eq('id',merId).then(function(res){
     if(res.error){ VB_erro(res.error.message,'N\u00e3o deu baixa. Tente de novo.'); return; }
     try{ var _mb=MER_rows.find(function(x){return String(x.id)===String(merId);}); VB_log('ESTOQUE','baixa (vendido)', (_mb&&_mb.descricao)||'', nota||''); }catch(e){}
-    VB_toast('Baixa dada: VENDIDA.');
     MER_load();
+    if(!_c){ VB_toast('Baixa dada: VENDIDA.'); return; }
+    /* a baixa vem primeiro: cobranca sem baixa seria pior que baixa sem cobranca, e a falha aqui avisa o que falta */
+    sb.from('contas_receber').insert([{devedor:_c.dono, descricao:_c.desc, valor:_c.valor, venc:_c.venc, nota:null, lote:MER_uuid(), ordem:0}]).then(function(r2){
+      if(r2.error){ VB_erro(r2.error.message,'Baixa dada, mas a cobran\u00e7a N\u00c3O entrou. Lance no + das ENTRADAS.'); return; }
+      try{ VB_log('ENTRADA MANUAL','nova entrada', _c.dono, _c.desc+' \u00b7 '+HIST_fmtMoeda(_c.valor)+' \u00b7 '+HIST_fmtData(_c.venc)); }catch(e){}
+      VB_toast('Baixa dada. Cobran\u00e7a nas ENTRADAS.');
+    }).catch(function(){ VB_toast('Baixa dada, mas a cobran\u00e7a N\u00c3O entrou. Lance no + das ENTRADAS.'); });
   }).catch(function(){ VB_toast('Sem conex\u00e3o \u2014 nada gravado.'); });
 }
 function MER_voltar(btn){
