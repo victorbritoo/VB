@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.427.2</title>
+<title>VB - v1.427.3</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -15305,11 +15305,12 @@ function REN_render(){
       g.itens.forEach(function(x){
       var b2=bx[REN_key(x)], k2=REN_key(x);
       var dr=String(b2.recebido_em||x.venc).slice(0,10);
-      var _vc2=REN_repVenc(x, b2); /* 1.426.0: data do repasse (padrao = vencimento); tocar na data muda */
+      var _vc2=REN_repVenc(x, b2); /* 1.426.0: data do repasse (padrao = vencimento); muda pelo botao da ficha */ var _alR=(_vc2.length>=10 && _vc2<=_hjR);
       hh+='<div style="background:var(--sf);border:0.5px solid var(--ln2);border-radius:12px;padding:9px 12px;margin-top:6px;display:flex;align-items:center;gap:8px;">'
         +'<div onclick="REN_ficha(\''+k2+'\')" style="flex:1;min-width:0;cursor:pointer;">'
-        +'<div style="display:flex;align-items:baseline;font-size:12px;font-weight:700;text-transform:uppercase;color:var(--tx);"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+CLIP_esc(VB_nomeCurto(x.cliente))+REN_vfa(x.tab)+'</span><span style="white-space:nowrap;flex:none;padding-left:8px;"><span'+((_vc2.length>=10 && _vc2<=_hjR)?' style="color:var(--red);"':'')+'>'+HIST_fmtMoeda(REN_repDe(x, b2))+'</span>'+(_vc2.length>=10?(' \u00b7 <span style="font-weight:600;">'+(b2.repasse_venc?'AT\u00c9 ':'')+_vc2.slice(8,10)+'/'+_vc2.slice(5,7)+'</span>'):'')+'</span></div>'
-        +(REN_repPago(b2)>0?('<div style="font-size:10px;color:var(--mu2);font-weight:600;margin-top:1px;white-space:nowrap;">PAGO: '+HIST_fmtMoeda(REN_repPago(b2))+' \u00b7 RESTA: '+HIST_fmtMoeda(REN_repFalta(x, b2))+'</div>'):'')
+        /* 1.427.3 (VB 22/12 "tudo mesmo padrao"): copia da funcao card() -- valor = o que RESTA, data na cor do valor, HOJE, selo colado, e embaixo VALOR · PAGO */
+        +'<div style="display:flex;align-items:baseline;font-size:12px;font-weight:700;color:var(--tx);text-transform:uppercase;"><span style="flex:1;min-width:0;display:flex;align-items:baseline;"><span class="ren-nm" data-n="'+CLIP_esc(VB_nomeCurto(x.cliente))+'" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+CLIP_esc(VB_nomeCurto(x.cliente))+'</span>'+REN_vfa(x.tab)+'</span><span style="white-space:nowrap;flex:none;padding-left:8px;"><span style="color:'+(_alR?'var(--red)':'var(--tx)')+';">'+HIST_fmtMoeda(REN_repFalta(x, b2))+'</span>'+(_vc2.length>=10?(' \u00b7 <span style="font-weight:600;color:'+(_alR?'var(--red)':'var(--mu)')+';">'+(_vc2===_hjR?'<b>HOJE</b>':((b2.repasse_venc?'AT\u00c9 ':'')+REN_dataCard(_vc2)))+'</span>'):'')+'</span></div>'
+        +(REN_repPago(b2)>0?('<div style="display:flex;align-items:baseline;gap:8px;font-size:10px;color:var(--mu2);font-weight:600;margin-top:1px;"><span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+REN_pgTx(REN_repPago(b2), REN_repFalta(x, b2))+'</span></div>'):'')
         +'<div style="font-size:10px;letter-spacing:0.3px;color:var(--so);margin-top:2px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+REN_nm(x)+' \u00b7 recebida '+dr.slice(8,10)+'/'+dr.slice(5,7)+'</div>'
         +'</div>'
         +'<button onclick="REN_repQuick(this,\''+k2+'\')" style="width:24px;height:24px;border:0.5px solid var(--ln);border-radius:6px;background:var(--sf2);color:var(--tx);font-size:13px;cursor:pointer;padding:0;line-height:1;flex:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;">\u2713</button>'
