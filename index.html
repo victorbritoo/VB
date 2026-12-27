@@ -80,7 +80,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.430.1</title>
+<title>VB - v1.430.2</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -2230,7 +2230,7 @@ function HIST_buildRow(tab, idx, titulo, valor, dataStr, horaStr, resumoExtra, c
   var temExp = campos && campos.length>0;
   var h = '<div data-tab="'+tab+'" data-idx="'+idx+'" onclick="HIST_clickItem(this)" style="'+cls+'">';
   // título (flui com espaço reservado pros botões absolutos)
-  h += '<div class="hist-tl" style="display:flex;align-items:flex-start;gap:5px;padding-right:88px;">';
+  h += '<div class="hist-tl" style="display:flex;align-items:flex-start;gap:5px;min-height:16px;padding-right:88px;">';   /* 1.430.2: sem a setinha (PAGAMENTOS) a linha ficava baixa e a data batia na borda do card */
   if(temExp){
     h += '<button id="hist-chev-'+idx+'" onclick="HIST_toggleExp('+idx+',event)" style="border:none;background:none;padding:0;margin-top:0;cursor:pointer;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;width:12px;height:16px;transition:transform .15s ease;">';
     h += '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#999" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M9 6l6 6-6 6"/></svg></button>';
@@ -5533,7 +5533,7 @@ function HIST_renderRows(tab, rows){
         var _qx=VB_cronoQtd(r);
         if(_qx>1){
           var _td=_consig?VB_tirVendaReg(_dc, r, _c, 1, _pgF):VB_tirVendaReg(_dc, r, _cap, VB_tirFatorVB(r), _pgF);
-          if(_td!=null && isFinite(_td)) campos.push({l:'Seu dinheiro', v:VB_tirTxt(_td)+' \u00b7 COMPRA '+_qx+'X'});
+          if(_td!=null && isFinite(_td)) campos.push({l:'Seu dinheiro', v:VB_tirTxt(_td)+' \u00b7 COMPRA '+_qx+'X', vAlt:VB_tirTxt(_td)+' ('+_qx+'X)'});   /* 1.430.2: curta quando nao cabe numa linha */
         }
         }
       })();
@@ -25074,7 +25074,7 @@ function MESA_histOp(idx){
   var det=ex?ex.innerHTML:'';
   var st=document.getElementById('hist-stamp-'+idx);
   ov.innerHTML='<div>'
-    +'<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 4px 6px;"><span style="font-size:10px;letter-spacing:2px;color:var(--so);font-weight:600;">OPERAÇÃO</span>'
+    +'<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 4px 6px;padding-right:28px;"><span style="font-size:10px;letter-spacing:2px;color:var(--so);font-weight:600;">OPERAÇÃO</span>'
     +'<span style="font-size:10px;letter-spacing:1px;color:var(--so);font-weight:600;">'+(st?st.textContent:'')+'</span></div>'
     +'<div style="background:var(--sf);border:0.5px solid var(--ln2);border-radius:12px;padding:12px 14px;">'
       +'<div style="font-size:14px;font-weight:700;color:var(--ink);line-height:1.2;">'+HIST_esc(tit)+'</div>'
@@ -25090,6 +25090,8 @@ function MESA_histOp(idx){
   /* o detalhe clonado vem escondido (display:none) e com o recuo da setinha: mostra e alinha */
   try{ var dd=ov.querySelector('[id^="hist-exp-"]'); if(dd){ dd.removeAttribute('id'); } ov.querySelectorAll('[style*="margin-left:-23px"]').forEach(function(e){ e.style.marginLeft='0'; }); }catch(e){}
   ov.style.display='flex';
+  /* 1.430.2 (prints do VB 27/12): a data para antes do x (padding acima); a linha do cliente e os campos se ajustam a largura DAQUI, nao a da lista */
+  try{ ov.querySelectorAll('.hist-l2').forEach(function(e){ e.style.paddingRight='0'; }); HIST_fitNomes(); VB_altFit(); }catch(e){}
   MESA_sel='h:'+r.id; MESA_marca(); try{ MESA_tick(); }catch(e){}
   setTimeout(function(){
     var f=document.getElementById('vbm-hist-foto'); if(!f || MESA_sel!=='h:'+r.id) return;
