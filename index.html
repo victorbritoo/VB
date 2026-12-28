@@ -74,13 +74,16 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
+<!-- 1.431.0 (seguranca): o app so conversa com o Supabase dele, o ViaCEP e o proprio site. Endereco novo tem de entrar aqui. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/@supabase/; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: https://mkvewfmqanskvtbtiynk.supabase.co wss://mkvewfmqanskvtbtiynk.supabase.co https://viacep.com.br; frame-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.430.2</title>
+<title>VB - v1.431.0</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -315,7 +318,10 @@ button, [onclick]{ -webkit-touch-callout:none; -webkit-user-select:none; user-se
   @keyframes vbEnter{from{transform:translateX(18px);opacity:.55}to{transform:translateX(0);opacity:1}}
   .vb-enter{animation:vbEnter .18s ease-out}
 </style>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- 1.431.0 (seguranca): versao FIXA e conferida (integrity = sha384 do pacote oficial). Se o CDN falhar ou o arquivo vier diferente, o navegador
+     recusa e entra a copia do proprio site. Atualizar a versao = trocar os dois nomes e o integrity juntos. -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+<script>window.supabase||document.write('<script src="supabase-js-2.121.0.js"><\/script>');</script>
 <style id="vb-estreita-css">
 /* v1.339.0: tela de fora do Duo (~373 pt). So abaixo de 400 pt; acima disso nada muda. */
 @media (max-width:399px){
@@ -1834,7 +1840,7 @@ function HIST_fmtData(iso){
 }
 
 function HIST_esc(s){
-  return (s||'').toString().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return (s||'').toString().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');   /* 1.431.0: aspas duplas tambem. A simples fica: quem monta onclick troca por \\' depois */
 }
 
 function HIST_carregarFin(r){
@@ -4528,7 +4534,7 @@ function HIST_sectionHeader(label, first, count, met, fech, clic){
   /* Mes recolhivel: o cabecalho inteiro vira alvo de toque e ganha a setinha. Quem nao passa
      'clic' (Recebimentos, Vendidos) recebe exatamente o cabecalho de antes. */
   var _seta = clic ? VB_seta(!fech) : '';
-  var _atr = clic ? (' onclick="HIST_mesToggle(\''+_chave.replace(/'/g,"\\'")+'\','+(fech?'true':'false')+')" style="cursor:pointer;-webkit-tap-highlight-color:transparent;') : ' style="';
+  var _atr = clic ? (' onclick="HIST_mesToggle(\''+_chave.replace(/\\/g,'\\\\').replace(/'/g,"\\'")+'\','+(fech?'true':'false')+')" style="cursor:pointer;-webkit-tap-highlight-color:transparent;') : ' style="';
   return '<div'+_atr+'display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 8px;margin:'+(first?'0':'12px')+' 4px 4px;"><span style="font-size:10px;letter-spacing:2px;color:var(--so);font-weight:700;text-transform:uppercase;white-space:nowrap;">'+_seta+HIST_esc(label)+'</span>'+dir+'</div>';
 }
 function HIST_setCount(text){
@@ -7531,12 +7537,12 @@ function VEN_renderParcelas(){
       '<div data-campo="1" style="display:flex;align-items:baseline;justify-content:center;gap:1px;border-bottom:0.5px solid var(--ln);padding-bottom:2px;">'+
         '<span style="font-size:10px;color:var(--mu2);">R$</span>'+
         '<input type="text" inputmode="numeric" onclick="this.select()" data-pid="'+p.id+'" data-field="valor"'+
-        ' placeholder="0,00" value="'+(p.valor||'')+'"'+
+        ' placeholder="0,00" value="'+CLIP_esc(p.valor||'')+'"'+
         ' style="border:none;background:transparent;outline:none;font-size:13px;font-weight:700;color:var(--tx);width:100%;text-align:center;font-family:-apple-system,sans-serif;">'+
       '</div>'+
       '<div data-campo="1" style="display:flex;align-items:baseline;gap:3px;min-width:0;border-bottom:0.5px solid var(--ln);padding-bottom:2px;">'+
         '<input type="text" inputmode="numeric" data-pid="'+p.id+'" data-field="data"'+
-        ' placeholder="DD/MM/AAAA" maxlength="10" onclick="this.select()" onblur="autoCompleteDate(this)" value="'+(p.data||'')+'"'+
+        ' placeholder="DD/MM/AAAA" maxlength="10" onclick="this.select()" onblur="autoCompleteDate(this)" value="'+CLIP_esc(p.data||'')+'"'+
         ' style="border:none;background:transparent;outline:none;font-size:12px;color:var(--tx);flex:1;min-width:0;font-family:-apple-system,sans-serif;text-align:center;">'+
         '<span data-dias="'+p.id+'" style="font-size:9px;color:var(--so);flex-shrink:0;">'+VEN_diasTxt(p.data)+'</span>'+
       '</div>'+
@@ -7546,11 +7552,11 @@ function VEN_renderParcelas(){
     var obsRow = document.createElement('div');
     obsRow.style.cssText='display:'+obsOpen+';padding:2px 28px 0 28px;';
     obsRow.id='ven-obs-row-'+p.id;
-    obsRow.innerHTML='<input type="text" data-pid="'+p.id+'" data-field="obs" placeholder="COMENTÁRIO..." onclick="if(!this.value)this.select()" value="'+(p.obs||'')+'" style="width:100%;border:none;border-bottom:0.5px solid var(--ln3);background:transparent;outline:none;font-size:11px;color:var(--mu);text-transform:uppercase;font-family:-apple-system,sans-serif;text-align:center;">';
+    obsRow.innerHTML='<input type="text" data-pid="'+p.id+'" data-field="obs" placeholder="COMENTÁRIO..." onclick="if(!this.value)this.select()" value="'+CLIP_esc(p.obs||'')+'" style="width:100%;border:none;border-bottom:0.5px solid var(--ln3);background:transparent;outline:none;font-size:11px;color:var(--mu);text-transform:uppercase;font-family:-apple-system,sans-serif;text-align:center;">';
     var trocaRow=document.createElement('div');
     trocaRow.style.cssText='display:'+(p.troca?'flex':'none')+';align-items:center;justify-content:center;gap:6px;padding:3px 28px 0 28px;';
     trocaRow.id='ven-troca-row-'+p.id;
-    trocaRow.innerHTML='<span style="font-size:11px;color:var(--acc);flex-shrink:0;">⇄</span><input type="text" data-pid="'+p.id+'" data-field="trocaModelo" placeholder="MODELO" value="'+((p.troca&&p.troca.modelo)||'')+'" style="flex:0 1 auto;width:auto;min-width:110px;max-width:55%;border:none;border-bottom:0.5px solid var(--ln3);background:transparent;outline:none;font-size:11px;color:var(--mu);text-transform:uppercase;font-family:-apple-system,sans-serif;text-align:center;"><input type="text" data-pid="'+p.id+'" data-field="trocaSn" placeholder="SN" value="'+((p.troca&&p.troca.sn)||'')+'" style="flex:0 1 auto;width:auto;min-width:75px;max-width:40%;border:none;border-bottom:0.5px solid var(--ln3);background:transparent;outline:none;font-size:11px;color:var(--mu);text-transform:uppercase;font-family:-apple-system,sans-serif;text-align:center;">';
+    trocaRow.innerHTML='<span style="font-size:11px;color:var(--acc);flex-shrink:0;">⇄</span><input type="text" data-pid="'+p.id+'" data-field="trocaModelo" placeholder="MODELO" value="'+CLIP_esc((p.troca&&p.troca.modelo)||'')+'" style="flex:0 1 auto;width:auto;min-width:110px;max-width:55%;border:none;border-bottom:0.5px solid var(--ln3);background:transparent;outline:none;font-size:11px;color:var(--mu);text-transform:uppercase;font-family:-apple-system,sans-serif;text-align:center;"><input type="text" data-pid="'+p.id+'" data-field="trocaSn" placeholder="SN" value="'+CLIP_esc((p.troca&&p.troca.sn)||'')+'" style="flex:0 1 auto;width:auto;min-width:75px;max-width:40%;border:none;border-bottom:0.5px solid var(--ln3);background:transparent;outline:none;font-size:11px;color:var(--mu);text-transform:uppercase;font-family:-apple-system,sans-serif;text-align:center;">';
     wrap.appendChild(row);
     wrap.appendChild(obsRow);
     wrap.appendChild(trocaRow);
@@ -9797,12 +9803,12 @@ function ANT_renderTitulos(){
         '<span style="font-size:11px;color:'+(ehPg?'#111':'#aaa')+';flex-shrink:0;font-weight:'+(ehPg?'700':'400')+';">'+(ehPg?'−R$':'R$')+'</span>'+
         '<input type="text" inputmode="numeric" placeholder="0,00" onclick="this.select()" data-tid="'+t.id+'" data-field="valor"'+
         ' style="border:none;background:transparent;outline:none;font-size:13px;font-weight:700;color:var(--tx);width:100%;min-width:0;font-family:-apple-system,sans-serif;"'+
-        (t.valor?' value="'+t.valor+'"':'')+'>'+
+        (t.valor?' value="'+CLIP_esc(t.valor)+'"':'')+'>'+
       '</div>'+
       '<div data-campo="1" style="display:flex;align-items:baseline;gap:3px;min-width:0;border-bottom:0.5px solid var(--ln);padding-bottom:2px;">'+
       '<input type="text" inputmode="numeric" placeholder="DD/MM/AAAA" maxlength="10" onclick="this.select()" onblur="autoCompleteDate(this)" data-tid="'+t.id+'" data-field="data"'+
       ' style="border:none;background:transparent;outline:none;font-size:12px;color:var(--tx);text-align:center;font-family:-apple-system,sans-serif;flex:1;min-width:0;"'+
-      (t.data?' value="'+t.data+'"':'')+'>'+
+      (t.data?' value="'+CLIP_esc(t.data)+'"':'')+'>'+
       '<span data-adias="'+t.id+'" style="font-size:9px;color:var(--so);flex-shrink:0;">'+((ANT_prazoTit[t.id]!=null&&isFinite(ANT_prazoTit[t.id]))?('('+Math.round(ANT_prazoTit[t.id])+'d)'):'')+'</span>'+
       '</div>'+
       '<button data-rmid="'+t.id+'" onclick="ANT_removerTituloArm(this,'+t.id+')" style="border:none;background:none;font-size:16px;color:var(--so2);cursor:pointer;padding:0;line-height:1;width:22px;height:22px;">×</button>';
@@ -10075,12 +10081,12 @@ function PAG_render(){
       '<span data-crtog="'+p.id+'" data-keepkb class="vb-hit" title="Tocar: alternar pagamento/cr\u00e9dito" style="cursor:pointer;font-size:'+(p.cr?'9':'10')+'px;font-weight:700;width:18px;flex-shrink:0;text-align:center;align-self:center;'+(p.cr?'color:var(--tx);border:0.5px solid var(--lnk);border-radius:4px;padding:1px 0;':'color:var(--so);')+'">'+(p.cr?'CR':String(i+1).padStart(2,'0'))+'</span>'+
       '<input type="text" placeholder="Descrição" onclick="if(!this.value)this.select()" data-pid="'+p.id+'" data-field="desc"'+
       ' style="flex:1;min-width:0;border:none;border-bottom:0.5px solid var(--ln);background:transparent;outline:none;font-size:13px;color:var(--tx);padding:0;font-family:-apple-system,sans-serif;text-align:center;"'+   /* 1.415.2: flex:1 -- a descricao ocupa a linha (no computador a linha larga ficava com buraco) */
-      (p.desc?' value="'+p.desc+'"':'')+'>'+
+      (p.desc?' value="'+CLIP_esc(p.desc)+'"':'')+'>'+
       '<div data-campo="1" style="display:flex;align-items:baseline;gap:1px;width:110px;flex-shrink:0;border-bottom:0.5px solid var(--ln);">'+
         '<span style="font-size:10px;color:var(--mu2);white-space:nowrap;width:24px;flex-shrink:0;text-align:right;">'+(p.cr?'\u2212 R$':'R$')+'</span>'+
         '<input type="text" inputmode="numeric" placeholder="0,00" onclick="this.select()" data-pid="'+p.id+'" data-field="valor"'+
         ' style="border:none;background:transparent;outline:none;font-size:13px;font-weight:700;color:var(--tx);flex:1;min-width:0;text-align:center;font-family:-apple-system,sans-serif;"'+
-        (p.valor?' value="'+p.valor+'"':'')+'>'+
+        (p.valor?' value="'+CLIP_esc(p.valor)+'"':'')+'>'+
       '</div>'+
       '<button onclick="PAG_removeLinha('+p.id+')" style="border:none;background:none;font-size:16px;color:var(--so2);cursor:pointer;padding:0;line-height:1;width:20px;flex-shrink:0;text-align:center;">×</button>';
     lista.appendChild(row);
@@ -10877,7 +10883,7 @@ function SOC_openPicker(cb){
     if(!rows.length){ l.innerHTML=html+'<div style="text-align:center;color:var(--mu);font-size:12px;padding:12px;">Nenhum cliente cadastrado. Adicione abaixo.</div>'; return; }
     rows.forEach(function(r){
       var _ape=(r.apelido||'').trim();
-      html+='<button onclick="SOC_pickSel(\''+String(r.nome).replace(/'/g,"\\'")+'\')" style="display:block;width:100%;text-align:center;padding:11px;margin-bottom:5px;border:0.5px solid var(--ln2);border-radius:12px;background:var(--sf);font-size:14px;font-weight:700;color:var(--ink);cursor:pointer;font-family:-apple-system,sans-serif;">'+SOC_esc(_ape||r.nome)+(_ape?('<span style="font-weight:400;color:var(--tx);font-size:11px;"> \u00b7 '+SOC_esc(r.nome)+'</span>'):(r.cpf?('<span style="font-weight:400;color:var(--tx);font-size:11px;"> \u00b7 '+SOC_esc(r.cpf)+'</span>'):''))+'</button>';
+      html+='<button onclick="SOC_pickSel(\''+String(r.nome).replace(/\\/g,'\\\\').replace(/'/g,"\\'")+'\')" style="display:block;width:100%;text-align:center;padding:11px;margin-bottom:5px;border:0.5px solid var(--ln2);border-radius:12px;background:var(--sf);font-size:14px;font-weight:700;color:var(--ink);cursor:pointer;font-family:-apple-system,sans-serif;">'+SOC_esc(_ape||r.nome)+(_ape?('<span style="font-weight:400;color:var(--tx);font-size:11px;"> \u00b7 '+SOC_esc(r.nome)+'</span>'):(r.cpf?('<span style="font-weight:400;color:var(--tx);font-size:11px;"> \u00b7 '+SOC_esc(r.cpf)+'</span>'):''))+'</button>';
     });
     l.innerHTML=html;
   });
@@ -10937,7 +10943,7 @@ function SOC_render(){
   var html='';
   SOC_rows.forEach(function(r){
     html+='<div style="background:var(--sf);border:0.5px solid var(--ln2);border-radius:12px;padding:9px 12px;margin-bottom:6px;display:flex;align-items:center;gap:8px;">'
-      +'<div style="flex:1;min-width:0;cursor:pointer;" onclick="SOC_abrir(\''+r.id+'\')">'
+      +'<div style="flex:1;min-width:0;cursor:pointer;" onclick="SOC_abrir(\''+VB_escJs(r.id)+'\')">'
         +'<div style="font-size:12px;font-weight:700;color:var(--ink);">'+SOC_esc(VB_nomeCurto(r.nome))+'</div>'
         +(r.telefone?('<div style="font-size:11px;color:var(--tx);margin-top:1px;">'+SOC_esc(r.telefone)+'</div>'):'')
       +'</div>'
@@ -11828,7 +11834,9 @@ function VB_cliOferecerCadastro(nome){
   });
 }
 /* === PANORAMA DO CLIENTE: tudo derivado por nome — em aberto, cobrança, histórico, contratos === */
-function CLIP_esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+/* texto dentro de onclick="f('...')": barra e aspa simples para o JS, o resto para o HTML */
+function VB_escJs(s){ return CLIP_esc(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
+function CLIP_esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 var CLIP_blN=0;
 function CLIP_tog(id){
   var b=document.getElementById(id); if(!b) return;
@@ -12181,9 +12189,9 @@ function CLIP_abrir(nome, cliId, voltarK){
       con.forEach(function(c3){ innK+=ln(CLIP_esc(c3.descricao||'CONTRATO'), c3.assinado_em?'\u2713 ASSINADO':'AGUARDANDO'); });
       hh+=bl('CONTRATOS \u00b7 '+con.length, innK, (function(){ var na=0; con.forEach(function(c4){ if(c4.assinado_em) na++; }); return na+' ASSINADO'+(na===1?'':'S'); })(), con.length);
     }
-    if(fut.length) hh+='<button onclick="CLIP_recebFoto(\''+CLIP_esc(nome).replace(/'/g,"\\'")+'\')" style="width:100%;padding:9px;border:none;border-radius:14px;background:var(--acc);color:var(--acc-tx);font-size:12px;letter-spacing:2px;font-weight:600;cursor:pointer;margin-top:12px;font-family:-apple-system,sans-serif;">PARCELAS A VENCER (FOTO)</button>';
-    if(fut.some(function(x){ return x.venc<=hoje; })) hh+='<button onclick="CLIP_vencFoto(\''+CLIP_esc(nome).replace(/'/g,"\\'")+'\')" style="width:100%;padding:9px;border:0.5px solid var(--ln3);border-radius:14px;background:var(--sf2);color:var(--tx);font-size:11px;letter-spacing:2px;font-weight:600;cursor:pointer;margin-top:8px;font-family:-apple-system,sans-serif;">PARCELAS VENCIDAS (FOTO)</button>';   /* v1.324.0 */
-    if(typeof MESA_on!=='undefined' && MESA_on && VB_telaAtual==='cli' && !voltarK) hh+='<button onclick="MESA_cliCad(\''+CLIP_esc(nome).replace(/'/g,"\\'")+'\','+(alvoId!=null?('\''+CLIP_esc(alvoId)+'\''):'null')+')" style="width:100%;padding:9px;border:0.5px solid var(--ln3);border-radius:14px;background:var(--sf2);color:var(--tx);font-size:11px;letter-spacing:2px;font-weight:600;cursor:pointer;margin-top:8px;margin-bottom:8px;font-family:-apple-system,sans-serif;">CADASTRO</button>';
+    if(fut.length) hh+='<button onclick="CLIP_recebFoto(\''+CLIP_esc(nome).replace(/\\/g,'\\\\').replace(/'/g,"\\'")+'\')" style="width:100%;padding:9px;border:none;border-radius:14px;background:var(--acc);color:var(--acc-tx);font-size:12px;letter-spacing:2px;font-weight:600;cursor:pointer;margin-top:12px;font-family:-apple-system,sans-serif;">PARCELAS A VENCER (FOTO)</button>';
+    if(fut.some(function(x){ return x.venc<=hoje; })) hh+='<button onclick="CLIP_vencFoto(\''+CLIP_esc(nome).replace(/\\/g,'\\\\').replace(/'/g,"\\'")+'\')" style="width:100%;padding:9px;border:0.5px solid var(--ln3);border-radius:14px;background:var(--sf2);color:var(--tx);font-size:11px;letter-spacing:2px;font-weight:600;cursor:pointer;margin-top:8px;font-family:-apple-system,sans-serif;">PARCELAS VENCIDAS (FOTO)</button>';   /* v1.324.0 */
+    if(typeof MESA_on!=='undefined' && MESA_on && VB_telaAtual==='cli' && !voltarK) hh+='<button onclick="MESA_cliCad(\''+CLIP_esc(nome).replace(/\\/g,'\\\\').replace(/'/g,"\\'")+'\','+(alvoId!=null?('\''+CLIP_esc(alvoId)+'\''):'null')+')" style="width:100%;padding:9px;border:0.5px solid var(--ln3);border-radius:14px;background:var(--sf2);color:var(--tx);font-size:11px;letter-spacing:2px;font-weight:600;cursor:pointer;margin-top:8px;margin-bottom:8px;font-family:-apple-system,sans-serif;">CADASTRO</button>';
     hh+='<button onclick="'+(voltarK?('document.getElementById(\'clip-overlay\').style.display=\'none\';REN_ficha(\''+voltarK+'\')'):'document.getElementById(\'clip-overlay\').style.display=\'none\'')+'" style="width:100%;padding:9px;border:0.5px solid var(--ln3);border-radius:14px;background:var(--sf2);color:var(--mu2);font-size:11px;letter-spacing:2px;font-weight:500;cursor:pointer;font-family:-apple-system,sans-serif;">'+(voltarK?'VOLTAR':'FECHAR')+'</button>';
     hh+='</div>';
     ov.innerHTML=hh;
@@ -13290,8 +13298,8 @@ function REN_crParcHTML(){
     }
     s+='<div style="display:grid;grid-template-columns:26px minmax(0,1fr) minmax(0,1fr) 20px 18px;gap:6px;align-items:center;">'
       +'<span style="font-size:10px;color:var(--so);font-weight:700;text-align:center;">'+String(i+1).padStart(2,'0')+'</span>'
-      +'<input data-selall id="rencr-pv-'+i+'" inputmode="decimal" oninput="REC_maskVal(this);REN_crDirty()" value="'+String(pp.valor||'')+'" placeholder="0,00" style="'+IN+'">'
-      +'<input data-selall id="rencr-pd-'+i+'" inputmode="numeric" maxlength="10" placeholder="DD/MM/AAAA" onblur="autoCompleteDate(this);REN_crDirty()" oninput="REC_maskData(this);REN_crDirty()" value="'+String(pp.data||'')+'" style="'+IN+'">'
+      +'<input data-selall id="rencr-pv-'+i+'" inputmode="decimal" oninput="REC_maskVal(this);REN_crDirty()" value="'+CLIP_esc(pp.valor||'')+'" placeholder="0,00" style="'+IN+'">'
+      +'<input data-selall id="rencr-pd-'+i+'" inputmode="numeric" maxlength="10" placeholder="DD/MM/AAAA" onblur="autoCompleteDate(this);REN_crDirty()" oninput="REC_maskData(this);REN_crDirty()" value="'+CLIP_esc(pp.data||'')+'" style="'+IN+'">'
       /* v1.302.0: nota da parcela ja na criacao -- a mesma que o card grava depois */
       +'<span id="rencr-pi-'+i+'" data-fast="1" onpointerdown="event.preventDefault();REN_crNotaTog('+i+')" style="font-size:12px;color:var(--so);cursor:pointer;line-height:1;text-align:center;" title="Nota">\u24d8</span>'
       +((REN_crParc.length>1)?('<span onclick="REN_crDelParc('+i+')" style="font-size:13px;color:var(--so2);cursor:pointer;text-align:center;">×</span>'):'<span></span>')
@@ -14108,8 +14116,8 @@ function REN_cpParcHTML(){
   (REN_cpParc||[]).forEach(function(pp,i){
     s+='<div style="display:grid;grid-template-columns:26px minmax(0,1fr) minmax(0,1fr) 22px;gap:6px;align-items:center;">'
       +'<span style="font-size:10px;color:var(--so);font-weight:700;text-align:center;">'+String(i+1).padStart(2,'0')+'</span>'
-      +'<input data-selall id="rencp-pv-'+i+'" inputmode="decimal" oninput="REC_maskVal(this);REN_cpDirty();REN_parcTot(\'rencp\',REN_cpParc.length)" value="'+String(pp.valor||'')+'" placeholder="0,00" style="'+IN+'">'
-      +'<input data-selall id="rencp-pd-'+i+'" inputmode="numeric" maxlength="10" placeholder="DD/MM/AAAA" onblur="autoCompleteDate(this);REN_cpDirty()" oninput="REC_maskData(this);REN_cpDirty()" value="'+String(pp.data||'')+'" style="'+IN+'">'
+      +'<input data-selall id="rencp-pv-'+i+'" inputmode="decimal" oninput="REC_maskVal(this);REN_cpDirty();REN_parcTot(\'rencp\',REN_cpParc.length)" value="'+CLIP_esc(pp.valor||'')+'" placeholder="0,00" style="'+IN+'">'
+      +'<input data-selall id="rencp-pd-'+i+'" inputmode="numeric" maxlength="10" placeholder="DD/MM/AAAA" onblur="autoCompleteDate(this);REN_cpDirty()" oninput="REC_maskData(this);REN_cpDirty()" value="'+CLIP_esc(pp.data||'')+'" style="'+IN+'">'
       +((REN_cpParc.length>1)?('<span onclick="REN_cpDelParc('+i+')" style="font-size:13px;color:var(--so2);cursor:pointer;text-align:center;">\u00d7</span>'):'<span></span>')
       +'</div>';
   });
@@ -15763,7 +15771,7 @@ function REN_ficha(k, exp){
     +((x.tab==='cr')
       ? ('<button onclick="document.getElementById(\'ren-ficha-ov\').style.display=\'none\';REN_crSheet(\''+((x.cr&&x.cr.id)||x.opId)+'\');REN_crVolta=\''+k+'\';" style="padding:10px 4px;border:0.5px solid var(--ln3);border-radius:12px;background:var(--sf2);color:var(--tx);font-size:10px;letter-spacing:1px;font-weight:600;cursor:pointer;font-family:-apple-system,sans-serif;">EDITAR</button>')
       : ('<button onclick="REN_abrirOp(\''+x.tab+'\',\''+x.opId+'\',\''+k+'\')" style="padding:'+(b?'8px 4px':'10px 4px')+';border:0.5px solid var(--ln3);border-radius:12px;background:var(--sf2);color:var(--tx);font-size:10px;letter-spacing:1px;font-weight:600;cursor:pointer;font-family:-apple-system,sans-serif;">OPERA\u00c7\u00c3O</button>'))
-    +'<button onclick="document.getElementById(\'ren-ficha-ov\').style.display=\'none\';CLIP_abrir(\''+CLIP_esc(x.cliente).replace(/'/g,"\\'")+'\',null,\''+k+'\');" style="padding:'+(b?'8px 4px':'10px 4px')+';border:0.5px solid var(--ln3);border-radius:12px;background:var(--sf2);color:var(--tx);font-size:10px;letter-spacing:1px;font-weight:600;cursor:pointer;font-family:-apple-system,sans-serif;">PANORAMA</button>'
+    +'<button onclick="document.getElementById(\'ren-ficha-ov\').style.display=\'none\';CLIP_abrir(\''+CLIP_esc(x.cliente).replace(/\\/g,'\\\\').replace(/'/g,"\\'")+'\',null,\''+k+'\');" style="padding:'+(b?'8px 4px':'10px 4px')+';border:0.5px solid var(--ln3);border-radius:12px;background:var(--sf2);color:var(--tx);font-size:10px;letter-spacing:1px;font-weight:600;cursor:pointer;font-family:-apple-system,sans-serif;">PANORAMA</button>'
     +(_qFin?('<button onclick="REN_quitar(\''+x.opId+'\',\''+k+'\')" style="padding:10px 4px;border:0.5px solid var(--ln3);border-radius:12px;background:var(--sf2);color:var(--tx);font-size:10px;letter-spacing:1px;font-weight:600;cursor:pointer;font-family:-apple-system,sans-serif;">QUITAR</button>'):'')
     +'</div>';
   hh+='<button onclick="document.getElementById(\'ren-ficha-ov\').style.display=\'none\'" style="width:100%;padding:9px;border:0.5px solid var(--ln3);border-radius:14px;background:var(--sf2);color:var(--mu2);font-size:11px;letter-spacing:2px;font-weight:500;cursor:pointer;margin-top:6px;font-family:-apple-system,sans-serif;">FECHAR</button>';
@@ -25840,7 +25848,7 @@ function MESA_socPinta(forca){
   if(!ks.length) h+='<div style="text-align:center;color:var(--mu);font-size:11px;margin-top:10px;">Nada a repassar.</div>';
   h+=ks.slice(0,6).map(function(k){
     var o=t[k], sid=null; try{ (SOC_rows||[]).forEach(function(r){ if(String(r.nome||'').trim().toUpperCase()===k && !r._derivado) sid=r.id; }); }catch(e){}
-    return '<div'+(sid!=null?' onclick="SOC_abrir(\''+HIST_esc(String(sid))+'\')"':'')+' style="background:var(--sf);border:0.5px solid var(--ln2);border-radius:12px;padding:9px 12px;margin-bottom:6px;'+(sid!=null?'cursor:pointer;':'')+'">'
+    return '<div'+(sid!=null?' onclick="SOC_abrir(\''+VB_escJs(sid)+'\')"':'')+' style="background:var(--sf);border:0.5px solid var(--ln2);border-radius:12px;padding:9px 12px;margin-bottom:6px;'+(sid!=null?'cursor:pointer;':'')+'">'
       +'<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;"><span style="font-size:12px;font-weight:700;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+HIST_esc(String(VB_nomeCurto(o.nome)||o.nome).toUpperCase())+'</span><span style="font-size:12px;font-weight:700;color:var(--tx);white-space:nowrap;">'+MESA_tot(o.v)+'</span></div>'
       +'<div style="font-size:10px;color:var(--mu);margin-top:2px;">'+o.n+' PARCELA'+(o.n===1?'':'S')+'</div></div>';
   }).join('');
