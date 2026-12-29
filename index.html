@@ -83,7 +83,7 @@
 <meta name="apple-mobile-web-app-title" content="VB">
 <meta name="theme-color" content="#f5f5f3">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>VB - v1.431.0</title>
+<title>VB - v1.432.0</title>
 <style>
 /* 1.357.12: card A PAGAR da Home mais baixo e CENTRALIZADO (1.357.11 com texto a esquerda e valor a direita
    destoou do app; VB escolheu a B): rotulo pequeno em cima, valor embaixo; a linha "N CONTAS" sai. */
@@ -5798,7 +5798,7 @@ function VB_darkToggle(){
   VB_darkApply(on);
 }
 try{ if(localStorage.getItem('vb_dark')==='1') VB_darkApply(true); }catch(e){}
-var VB_VER_DATA='27/12/2026'; /* 1.362.0: data da versao (o changelog saiu do HTML). Atualizar a cada versao, junto com o <title>. */
+var VB_VER_DATA='29/12/2026'; /* 1.362.0: data da versao (o changelog saiu do HTML). Atualizar a cada versao, junto com o <title>. */
 (function(){ /* badge deriva do <title> (versao) e de VB_VER_DATA (data; antes a 1a entrada do changelog).
    Precisa rodar DEPOIS do documento montado: este script vive no meio do body e o
    changelog so aparece milhares de linhas abaixo — rodando na hora, o seletor da data
@@ -18181,8 +18181,9 @@ function MER_abrir(id){
     hh+='</div>';
   })();
   if(r.status==='vendida'){ hh+='<div id="mer-view-venda"></div>'; }
-  else { hh+='<div id="mer-poss-card">'+MER_possibilidades(r)+'</div>'; }
+  else { hh+='<div id="mer-min-card" data-id="'+CLIP_esc(r.id)+'"></div><div id="mer-poss-card">'+MER_possibilidades(r)+'</div>'; }
   document.getElementById('mer-view-body').innerHTML=hh;
+  try{ MER_minPinta(id); }catch(e){}
   (function(){
     if(!document.getElementById('mer-view-parcinfo')) return;
     sb.from('contas_pagar').select('valor,venc,pago_em').eq('origem_tab','mercadorias').eq('origem_id', String(id)).then(function(res){
@@ -18693,6 +18694,67 @@ function MER_gastoExcluir(btn, gastoId){
       });
     });
   }).catch(function(){ VB_toast('Sem conexão — nada gravado.'); });
+}
+/* 1.432.0 (VB 29/12: "um valor que eu tenho que vender a vista hoje; a cada dia aumenta"): peca comprada A PRAZO e ainda por pagar.
+   MINIMO A VISTA HOJE = o que ja saiu do bolso (parte paga + gastos COBRAR) + as parcelas em aberto trazidas a hoje a 1,5% a.m.
+   (teto dele: "como se eu estivesse pegando dinheiro emprestado a 1,5%"). Mes de 30 dias, como o resto do app. So referencia: nao grava nada. */
+var MER_MIN_TX=1.5, MER_minDados=null, MER_minAberto=null;
+function MER_minCalc(cheio, abertas, taxa){
+  var hoje=REN_hojeISO(), pv=0, face=0, ult='';
+  abertas.forEach(function(c){
+    var v=Number(c.falta)||0; if(!(v>0)) return;
+    var d=String(c.venc||'').slice(0,10), n=Math.max(0, Math.round((Date.parse(d+'T12:00:00Z')-Date.parse(hoje+'T12:00:00Z'))/86400000)||0);
+    face+=v; pv+=v/Math.pow(1+taxa/100, n/30); if(d>ult) ult=d;
+  });
+  return {min:Math.round((cheio-face+pv)*100)/100, bolso:Math.round((cheio-face)*100)/100, pv:Math.round(pv*100)/100, face:face, ult:ult};
+}
+function MER_minPinta(id){
+  var r=(MER_rows||[]).find(function(x){ return String(x.id)===String(id); }); if(!r || r.status!=='estoque') return;
+  if(VB_consigVen(r.socio, r.valor_socio, r.custo, null)) return;
+  sb.from('contas_pagar').select('id,valor,venc,pago_em').eq('origem_tab','mercadorias').eq('origem_id', String(id)).then(function(res){
+    var ab=(res.data||[]).filter(function(c){ return !c.pago_em; }); if(!ab.length) return;
+    sb.from('conta_pagamentos').select('conta_id,valor').in('conta_id', ab.map(function(c){ return c.id; })).then(function(rp){
+      if(rp.error) return;   /* sem saber o que ja foi pago a conta sairia errada: melhor nao mostrar */
+      var pg={}; (rp.data||[]).forEach(function(p){ pg[p.conta_id]=(pg[p.conta_id]||0)+(Number(p.valor)||0); });
+      ab.forEach(function(c){ c.falta=Math.max(0,(Number(c.valor)||0)-(pg[c.id]||0)); });
+      var el=document.getElementById('mer-min-card'); if(!el || el.getAttribute('data-id')!==String(id)) return;
+      var cheio=MER_custoCheio(r), m=MER_minCalc(cheio, ab, MER_MIN_TX);
+      if(!(m.face>0) || m.face>cheio+0.5 || m.ult<=REN_hojeISO()) return;   /* nada a vencer, ou conta que nao fecha com o custo */
+      MER_minDados={cheio:cheio, ab:ab};
+      var IN='width:100%;box-sizing:border-box;min-width:0;padding:9px 8px;border:0.5px solid var(--ln3);border-radius:10px;background:var(--sf2);color:var(--tx);font-size:14px;text-align:center;font-family:-apple-system,sans-serif;';
+      var RT='font-size:8px;letter-spacing:1px;color:var(--so);font-weight:700;margin-bottom:3px;text-align:center;';
+      var on=(MER_minAberto!=null && String(MER_minAberto)===String(id));
+      el.innerHTML='<div onclick="MER_minToggle(\''+VB_escJs(id)+'\')" style="background:var(--sf);border:0.5px solid var(--ln2);border-radius:12px;padding:10px 14px;margin-top:8px;cursor:pointer;">'
+        +'<div id="mer-min-rot" class="vb-rotfit" style="font-size:9px;letter-spacing:2px;color:var(--mu2);font-weight:600;margin-bottom:6px;text-align:center;white-space:nowrap;overflow:hidden;"></div>'
+        +'<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;">'
+          +'<span id="mer-min-val" style="font-size:17px;font-weight:700;color:var(--ink);white-space:nowrap;"></span>'
+          +'<span id="mer-min-dir" style="font-size:12px;color:var(--tx);white-space:nowrap;"></span></div>'
+        +'<div id="mer-min-exp" onclick="event.stopPropagation()" style="display:'+(on?'block':'none')+';margin-top:8px;border-top:0.5px solid var(--ln2);padding-top:8px;cursor:default;">'
+          +'<div style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px;">'
+            +'<div><div style="'+RT+'">VENDENDO \u00c0 VISTA POR</div><input id="mer-min-v" data-selall inputmode="decimal" placeholder="0,00" oninput="REC_maskVal(this);MER_minAtual()" style="'+IN+'"></div>'
+            +'<div><div style="'+RT+'">% A.M.</div><input id="mer-min-tx" data-selall inputmode="decimal" value="'+String(MER_MIN_TX).replace('.',',')+'" oninput="MER_minAtual()" style="'+IN+'"></div></div>'
+          +'<div id="mer-min-det" style="margin-top:8px;"></div></div></div>';
+      MER_minAtual();
+    });
+  });
+}
+function MER_minToggle(id){
+  var e=document.getElementById('mer-min-exp'); if(!e) return;
+  var ab=(e.style.display==='none'); e.style.display=ab?'block':'none'; MER_minAberto=ab?id:null;
+}
+function MER_minAtual(){
+  var d=MER_minDados, g=function(i){ return document.getElementById(i); }; if(!d || !g('mer-min-rot')) return;
+  var tx=parseFloat(String((g('mer-min-tx')||{}).value||'').replace(',','.')); if(!(tx>=0) || tx>20) tx=MER_MIN_TX;
+  var m=MER_minCalc(d.cheio, d.ab, tx), am=MER_minCalc(d.cheio, d.ab.map(function(c){ var x=new Date(Date.parse(String(c.venc).slice(0,10)+'T12:00:00Z')-86400000); return {falta:c.falta, venc:x.toISOString().slice(0,10)}; }), tx);
+  g('mer-min-rot').textContent='M\u00cdNIMO \u00c0 VISTA HOJE \u00b7 '+String(tx).replace('.',',')+'% A.M.';
+  g('mer-min-val').textContent='R$ '+MER_fmtBR(m.min);
+  g('mer-min-dir').textContent='+ R$ '+MER_fmtBR(am.min-m.min)+' POR DIA';
+  function l(a,b,c){ return '<div style="display:flex;justify-content:space-between;gap:10px;font-size:11px;margin-top:3px;"><span style="color:var(--mu);">'+a+'</span><span style="font-weight:700;color:'+(c||'var(--tx)')+';white-space:nowrap;">'+b+'</span></div>'; }
+  var h=(m.bolso>0.005?l('J\u00c1 SAIU DO BOLSO','R$ '+MER_fmtBR(m.bolso)):'')+l('PARA PAGAR '+VB_kFmt(m.face)+' AT\u00c9 '+MER_fmtData(m.ult),'R$ '+MER_fmtBR(m.pv));
+  var v=REN_num((g('mer-min-v')||{}).value);
+  if(v>0){ var s=Math.round((v-m.min)*100)/100; h+='<div style="border-top:0.5px solid var(--ln3);margin-top:6px;"></div>'+l(s<0?'FALTA':'SOBRA HOJE','R$ '+MER_fmtBR(Math.abs(s)), s<0?'var(--red)':null); }
+  g('mer-min-det').innerHTML=h;
+  try{ VB_rotFit(); }catch(e){}
 }
 function MER_possibilidades(r){
   MER_possDados=null;
